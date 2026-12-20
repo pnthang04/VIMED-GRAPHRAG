@@ -1,4 +1,4 @@
-﻿import os
+import os
 from uuid import uuid4
 import httpx
 import chainlit as cl

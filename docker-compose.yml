@@ -1,4 +1,4 @@
-ï»¿services:
+services:
   postgres:
     image: pgvector/pgvector:0.8.1-pg16
     environment:
