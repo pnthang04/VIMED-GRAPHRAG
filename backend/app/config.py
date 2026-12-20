@@ -1,0 +1,30 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(extra="ignore")
+    API_KEY: str = ""
+    CORS_ORIGINS: str = ""
+    MAX_UPLOAD_BYTES: int = 10 * 1024 * 1024
+    OPENROUTER_API_KEY: str = ""
+    OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
+    CHAT_AGENT_MODEL_NAME: str = "openai/gpt-4o-mini"
+    EMBEDDING_MODEL_NAME: str = "openai/text-embedding-3-small"
+    RERANK_MODEL_NAME: str = "qwen/qwen3-reranker-8b"
+    TEMPERATURE: float = 0.2
+    TAVILY_API_KEY: str = ""
+    DATABASE_URL: str = "postgresql://vimed:vimed@localhost:5432/vimed"
+    HOST: str = "127.0.0.1"
+    PORT: int = 8508
+
+
+settings = Settings()
+OPENROUTER_API_KEY = settings.OPENROUTER_API_KEY
+OPENROUTER_BASE_URL = settings.OPENROUTER_BASE_URL.rstrip("/")
+CHAT_AGENT_MODEL_NAME = settings.CHAT_AGENT_MODEL_NAME
+EMBEDDING_MODEL_NAME = settings.EMBEDDING_MODEL_NAME
+EMBEDDING_DIMENSIONS = 1536
+RERANK_MODEL_NAME = settings.RERANK_MODEL_NAME
+TEMPERATURE = settings.TEMPERATURE
+TAVILY_API_KEY = settings.TAVILY_API_KEY
+DATABASE_URL = settings.DATABASE_URL

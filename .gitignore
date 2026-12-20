@@ -21,7 +21,6 @@ chroma_db/
 
 # Generated files
 *.pkl
-*.html
 Medical_Graph*.html
 
 # IDE
@@ -37,4 +36,18 @@ Thumbs.db
 # Large files
 *.pdf
 *.zip
-*.json 
+
+
+# Local environments and vector databases
+.venv/
+chroma_amg/
+chroma_amg_db/
+
+_source/
+.codex/
+**/.pytest_cache/
+**/.ruff_cache/
+backend/uploads/
+frontend/.files/
+**/.env.*
+!**/.env.example
