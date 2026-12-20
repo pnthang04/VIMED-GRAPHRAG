@@ -1,0 +1,78 @@
+import json
+import os
+import uuid
+from pathlib import Path
+
+import pytest
+
+from graph.cli import main
+from graph.extract import extract
+from graph.normalize import normalize
+from graph.schema import Entity, parse_graph
+from graph.store import store_graph
+
+
+class FakeLLM:
+    def __init__(self, answers):
+        self.answers = iter(answers)
+        self.calls = 0
+
+    def complete(self, prompt):
+        self.calls += 1
+        return next(self.answers)
+
+
+def payload():
+    return json.dumps({"entities": [{"name": "High blood pressure", "type": "disease"}, {"name": "headache", "type": "symptom"}], "relations": [{"src": 0, "dst": 1, "relation": "associated with", "evidence_text": "fictional evidence"}]})
+
+
+def test_schema_and_normalization():
+    assert normalize(Entity("  HIGH   blood pressure ", "disease")).name == "hypertension"
+    with pytest.raises(ValueError):
+        Entity("x", "unknown")
+    with pytest.raises(ValueError):
+        parse_graph({"entities": [], "relations": [{"src": 0, "dst": 1, "relation": "x", "evidence_text": "x"}]})
+
+
+def test_extract_retries():
+    llm = FakeLLM(["bad", "{}", payload()])
+    entities, relations = extract(llm, "title", "fictional evidence")
+    assert len(entities) == 2 and len(relations) == 1 and llm.calls == 3
+    llm = FakeLLM(["bad"] * 3)
+    with pytest.raises(ValueError):
+        extract(llm, "title", "text")
+    assert llm.calls == 3
+
+
+def test_cli_dry_run(tmp_path, capsys):
+    # Fictional illustrations, not real medical data.
+    docs = [{"id": str(i), "title": "Imaginary article", "source_url": "https://example.invalid/" + str(i), "summary": "fictional evidence"} for i in range(3)]
+    path = tmp_path / "examples.jsonl"
+    path.write_text("\n".join(json.dumps(doc) for doc in docs), encoding="utf-8")
+    main([str(path), "--dry-run"], llm=FakeLLM([payload()] * 3))
+    assert len(capsys.readouterr().out.splitlines()) == 3
+
+
+@pytest.mark.integration
+def test_store_postgres():
+    dsn = os.environ.get("TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("TEST_DATABASE_URL is not set")
+    psycopg = pytest.importorskip("psycopg")
+    schema = "graph_test_" + uuid.uuid4().hex
+    with psycopg.connect(dsn, autocommit=True) as conn:
+        with conn.cursor() as cur:
+            cur.execute(psycopg.sql.SQL("CREATE SCHEMA {} ").format(psycopg.sql.Identifier(schema)))
+            try:
+                cur.execute(psycopg.sql.SQL("SET search_path TO {} ").format(psycopg.sql.Identifier(schema)))
+                cur.execute(Path("graph/migrations/001_graph.sql").read_text(encoding="utf-8"))
+                entities, relations = extract(FakeLLM([payload()]), "title", "fictional evidence")
+                store_graph(conn, entities, relations, "https://example.invalid", "1")
+                store_graph(conn, entities, relations, "https://example.invalid", "1")
+                cur.execute("SELECT count(*) FROM graph_nodes")
+                assert cur.fetchone()[0] == 2
+                cur.execute("SELECT count(*) FROM graph_edges")
+                assert cur.fetchone()[0] == 1
+            finally:
+                cur.execute("SET search_path TO public")
+                cur.execute(psycopg.sql.SQL("DROP SCHEMA {} CASCADE").format(psycopg.sql.Identifier(schema)))
