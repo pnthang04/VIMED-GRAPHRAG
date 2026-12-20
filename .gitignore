@@ -51,3 +51,6 @@ backend/uploads/
 frontend/.files/
 **/.env.*
 !**/.env.example
+
+# Dữ liệu thu thập cục bộ (không đưa lên git)
+data_local/
