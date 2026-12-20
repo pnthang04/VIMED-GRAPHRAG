@@ -38,3 +38,8 @@ Thumbs.db
 *.pdf
 *.zip
 *.json 
+
+# Local environments and vector databases
+.venv/
+chroma_amg/
+chroma_amg_db/
