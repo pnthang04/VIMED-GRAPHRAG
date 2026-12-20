@@ -1,80 +1,77 @@
-from typing import List, Optional
-from pydantic import BaseModel
+from typing import List, Literal, Optional
 
-class EntityBase(BaseModel):
-    name: str
-    type: str
-    description: Optional[str] = None
-    relevance_score: Optional[int] = None
-
-class RelationBase(BaseModel):
-    source: str
-    target: str
-    type: str
-    confidence_score: Optional[int] = None
-    evidence: Optional[str] = None
-
-class ExtractionRequest(BaseModel):
-    text: str
-
-class ExtractionResponse(BaseModel):
-    entities: List[EntityBase]
-    relations: List[RelationBase]
+from pydantic import BaseModel, Field
+from uuid import UUID
 
 
-class Entity(BaseModel):
-    """Entity schema used by GraphService for graph construction."""
-    name: str
-    type: str
-    description: Optional[str] = None
-    relevance_score: int = 5
+MESSAGE_MAX_LENGTH = 4000
 
 
-class Relation(BaseModel):
-    """Relation schema used by GraphService for graph construction."""
-    source_name: str
-    target_name: str
-    relation: str
-    confidence_score: int = 5
-    evidence: Optional[str] = None
+class ChatRequest(BaseModel):
+    workspace_id: str = Field(..., min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    message: str = Field(..., min_length=1, max_length=MESSAGE_MAX_LENGTH)
+    conversation_id: Optional[UUID] = None
+    route: Optional[Literal["auto", "chat", "faq", "knowledge", "web_search", "hybrid"]] = "auto"
 
 
-class SearchResult(BaseModel):
-    """Single search result item."""
-    content: str
-    score: float = 0.0
-class SearchRequest(BaseModel):
-    query: str
-    top_k: int = 5
-
-class SearchResponse(BaseModel):
-    results: List[str] # Simplified for now
-    
-class GraphResponse(BaseModel):
-    html_content: str
+class ChatResponse(BaseModel):
+    answer: str
+    route: Optional[Literal["chat", "faq", "knowledge", "web_search", "hybrid", "react"]] = None
+    conversation_id: Optional[UUID] = None
 
 
-# ---------------------------------------------------------------------------
-# NLI Verification Schemas (Self-MedRAG)
-# ---------------------------------------------------------------------------
-
-class StatementVerification(BaseModel):
-    """Verification result for a single rationale statement."""
-    statement: str
-    label: str  # "Supported" or "Unsupported"
-    confidence_score: float
-    best_passage: Optional[str] = None
+class ConversationCreate(BaseModel):
+    id: UUID | None = None
+    title: str = Field(default="Cuộc trò chuyện mới", min_length=1, max_length=200)
 
 
-class VerificationRequest(BaseModel):
-    """Input for the SelfReflectiveCritic verification pipeline."""
-    statements: List[str]
-    passages: List[str]
+class ConversationTitleUpdate(BaseModel):
+    title: Optional[str] = Field(None, max_length=200)
 
 
-class VerificationResponse(BaseModel):
-    """Output of the SelfReflectiveCritic verification pipeline."""
-    is_passed: bool
-    support_score: float
-    supported_statements: List[StatementVerification]
-    unsupported_statements: List[StatementVerification]
+class ConversationMessageInput(BaseModel):
+    id: UUID | None = None
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=MESSAGE_MAX_LENGTH)
+
+
+class ConversationMessageBatchInput(BaseModel):
+    messages: List[ConversationMessageInput] = Field(..., min_length=1, max_length=50)
+
+
+class WorkspaceCreate(BaseModel):
+    workspace_id: str = Field(..., min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+class WorkspaceConfigUpdate(BaseModel):
+    system_prompt: str
+
+
+class RecommendKeywordInput(BaseModel):
+    key: str = Field(..., min_length=1, max_length=100)
+    value: str = Field(..., min_length=1, max_length=MESSAGE_MAX_LENGTH)
+
+
+class RecommendKeywordUpdate(BaseModel):
+    items: List[RecommendKeywordInput] = Field(default_factory=list, max_length=5)
+
+
+class FAQInput(BaseModel):
+    id: Optional[str] = None
+    question: str = Field(..., min_length=1)
+    answer: str = Field(..., min_length=1)
+
+
+class FAQBatchInput(BaseModel):
+    faqs: List[FAQInput] = Field(..., min_length=1)
+
+
+class KnowledgeTextInput(BaseModel):
+    type: Literal["text"]
+    title: str = Field(..., min_length=1)
+    content: str = Field(..., min_length=1, max_length=200000)
+
+
+class KnowledgeTextUpdate(BaseModel):
+    title: Optional[str] = Field(None, min_length=1)
+    content: Optional[str] = Field(None, min_length=1)

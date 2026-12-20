@@ -1,0 +1,14 @@
+[project]
+enable_telemetry = false
+
+[features.spontaneous_file_upload]
+enabled = false
+
+[UI]
+name = "ViMed"
+description = "Trợ lý hỏi đáp y khoa tiếng Việt. Chỉ để tham khảo, không thay thế bác sĩ. Cấp cứu gọi 115."
+default_theme = "light"
+confirm_new_chat = false
+
+[meta]
+generated_by = "2.11.1"

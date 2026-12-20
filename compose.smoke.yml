@@ -1,0 +1,12 @@
+services:
+  fake-openai:
+    image: python:3.11-slim
+    command: ["python", "/test/fake_openai.py"]
+    volumes:
+      - ./ci/fake_openai.py:/test/fake_openai.py:ro
+  backend:
+    environment:
+      OPENROUTER_BASE_URL: http://fake-openai:8080/v1
+      OPENROUTER_API_KEY: smoke-only
+    depends_on:
+      fake-openai: {condition: service_started}

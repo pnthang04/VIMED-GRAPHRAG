@@ -1,191 +1,277 @@
-import os
-from typing import List, Dict, Any
-from langchain_core.output_parsers import PydanticOutputParser
-from langchain_community.document_loaders import PyPDFLoader
-from langchain_text_splitters import TokenTextSplitter
-from langchain_community.vectorstores import Chroma
-from langchain_huggingface import HuggingFaceEmbeddings
+import logging
+import time
+from collections import defaultdict
 
-from backend.app.services.pubmed_service import pubmed_service
-from backend.app.services.graph_service import graph_service
-from backend.app.services.llm_service import llm_service
-from backend.app.services.text_processing import normalize_medical_text, validate_entity
-from backend.app.models.schemas import ExtractionResponse, SearchResponse, SearchResult
-from backend.app.core.config import settings
+import requests
 
-class RAGService:
-    def __init__(self):
-        self.llm_service = llm_service
-        
-        # Initialize Embeddings and Vector Store
-        print(f"Loading embedding model: {settings.EMBEDDING_MODEL}...")
-        self.embeddings = HuggingFaceEmbeddings(model_name=settings.EMBEDDING_MODEL)
-        
-        self.vectorstore = Chroma(
-            persist_directory=settings.CHROMA_PERSIST_DIRECTORY,
-            embedding_function=self.embeddings,
-            collection_name="vimed_rag"
+from app.config import (
+    EMBEDDING_DIMENSIONS,
+    EMBEDDING_MODEL_NAME,
+    OPENROUTER_API_KEY,
+    OPENROUTER_BASE_URL,
+    RERANK_MODEL_NAME,
+)
+from app.database.postgres import connect, execute, fetch_all
+
+logger = logging.getLogger("app")
+
+RRF_K = 60
+CANDIDATE_LIMIT = 20
+CONTEXT_LIMIT = 6
+
+
+def _headers() -> dict[str, str]:
+    return {"Authorization": f"Bearer {OPENROUTER_API_KEY}", "Content-Type": "application/json"}
+
+
+def _trace_usage(
+    workspace_id: str,
+    operation: str,
+    model: str,
+    response: dict,
+    trace_id: str | None = None,
+    duration_ms: int = 0,
+    provider: str = "openrouter",
+) -> None:
+    usage = response.get("usage") or {}
+    try:
+        execute(
+            """INSERT INTO ai_usage
+               (workspace_id, operation, provider, model, request_id, trace_id, prompt_tokens, total_tokens, cached_tokens, search_units, cost_usd, duration_ms)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+            (
+                workspace_id,
+                operation,
+                provider,
+                model,
+                response.get("id"),
+                trace_id,
+                usage.get("prompt_tokens", 0),
+                usage.get("total_tokens", 0),
+                usage.get("cached_tokens", 0),
+                usage.get("search_units", 0),
+                usage.get("cost", 0),
+                duration_ms,
+            ),
         )
-        print("Vector Store initialized.")
-    
-    async def ingest_document(self, file_path: str):
-        """Ingest a document: Load -> Chunk -> Extract -> Update Graph & Vector Store"""
-        print(f"Ingesting: {file_path}")
-        
-        # 1. Load and Chunk
-        loader = PyPDFLoader(file_path)
-        documents = loader.load()
-        # Filter first few pages if needed (as per notebook)
-        # documents = documents[16:] 
-        
-        text_splitter = TokenTextSplitter(chunk_size=512, chunk_overlap=50)
-        chunks = text_splitter.split_documents(documents)
-        print(f"Total chunks: {len(chunks)}")
-        
-        # 2. Add to Vector Store
-        print("Adding chunks to Vector Store...")
-        self.vectorstore.add_documents(chunks)
-        self.vectorstore.persist()
-        
-        # 3. Extract and Update Graph
-        parser = PydanticOutputParser(pydantic_object=ExtractionResponse)
-        
-        def extraction_chain_factory(llm):
-            return PromptTemplate(
-                template="""Bạn là chuyên gia trích xuất Knowledge Graph y tế.
-                
-                Trích xuất các thực thể (Entity) và quan hệ (Relation) từ văn bản sau.
-                
-                RULES:
-                - Entity types: DISEASE, DRUG, SYMPTOM, TEST, ANATOMY, TREATMENT, PROCEDURE, RISK_FACTOR, LAB_VALUE
-                - Relation types: CAUSES, TREATS, PREVENTS, DIAGNOSES, SYMPTOM_OF, COMPLICATION_OF, SIDE_EFFECT_OF, INCREASES_RISK, INTERACTS_WITH, WORSENS, INDICATES, RELATED_TO
-                - Confidence: 1-10
-                
-                TEXT: {text}
-                
-                {format_instructions}
-                """,
-                input_variables=["text"],
-                partial_variables={"format_instructions": parser.get_format_instructions()}
-            ) | llm | parser
-
-        for i, chunk in enumerate(chunks):
-            # Skip if already processed (check graph service)
-            # For now, we process all. In production, we should check last_chunk_id.
-            
-            try:
-                result = self.llm_service.execute_chain(extraction_chain_factory, {"text": chunk.page_content})
-                
-                if result:
-                    page_num = chunk.metadata.get('page', 0)
-                    
-                    # Add Entities
-                    for entity in result.entities:
-                        # Validation logic here if needed
-                        graph_service.add_entity(entity, page_num, i)
-                        
-                    # Add Relations
-                    for relation in result.relations:
-                        # Validation logic here if needed
-                        graph_service.add_relation(relation, page_num, i)
-                        
-                    print(f"Chunk {i+1}/{len(chunks)}: +{len(result.entities)} entities, +{len(result.relations)} relations")
-                    
-                    # Checkpoint periodically
-                    if (i + 1) % 20 == 0:
-                        graph_service.save_checkpoint(i, len(chunks))
-            
-            except Exception as e:
-                print(f"Error processing chunk {i}: {e}")
-        
-        # Final Save
-        graph_service.save_checkpoint(len(chunks), len(chunks))
-        return {"status": "success", "chunks_processed": len(chunks)}
-
-    async def process_question(self, question: str) -> Dict[str, Any]:
-        """Answer question using RAG (Vector + Graph + PubMed)"""
-        print(f"Processing question: {question}")
-        
-        # 1. Search PubMed
-        pubmed_docs = pubmed_service.search(question, max_results=2)
-        pubmed_context = "\n\n".join(pubmed_docs) if pubmed_docs else "No external context found."
-        
-        # 2. Vector Search (Semantic Search)
-        print("Searching Vector Store...")
-        vector_docs = self.vectorstore.similarity_search(question, k=3)
-        vector_context = "\n\n".join([doc.page_content for doc in vector_docs]) if vector_docs else "No vector context found."
-        
-        # 3. Search Local Graph with Reasoning
-        from backend.app.services.reasoning_service import reasoning_service
-        
-        graph_context = ""
-        norm_question = normalize_medical_text(question)
-        
-        # Identify extraction targets (simple keyword match for now, could use LLM to extract entities first)
-        found_entities = []
-        # Try to find strict matches first (multi-word)
-        for node in graph_service.graph.nodes():
-            if normalize_medical_text(node) in norm_question:
-                found_entities.append(node)
-                
-        # If no strict matches, try individual words
-        if not found_entities:
-            for word in norm_question.split(): 
-                word_title = word.title()
-                if graph_service.graph.has_node(word_title):
-                    found_entities.append(word_title)
-        
-        # Deduplicate
-        found_entities = list(set(found_entities))
-        
-        if found_entities:
-            print(f"Found graph entities: {found_entities}")
-            for entity in found_entities:
-                # Use deep reasoning for found entities
-                reasoning = reasoning_service.reason_about_entity(entity, context_depth=2)
-                graph_context += f"{reasoning}\n"
-        else:
-            graph_context = "No directly related entities found in Graph."
-        
-        full_context = f"""
-        Internal Document Knowledge (Vector Search):
-        {vector_context}
-        
-        Internal Graph Knowledge (Reasoning):
-        {graph_context}
-        
-        External PubMed Knowledge:
-        {pubmed_context}
-        """
-        
-        # 4. Generate Answer
-        answer_prompt = PromptTemplate(
-            template="""Answer the following medical question using the provided context.
-            Identify conflicting information if any. Prioritize Internal Document Knowledge.
-            
-            Question: {question}
-            
-            Context:
-            {context}
-            
-            Answer (in Vietnamese):""",
-            input_variables=["question", "context"]
-        )
-        
-        try:
-            res = self.llm_service.execute_chain(
-                lambda llm: answer_prompt | llm,
-                {"question": question, "context": full_context}
-            )
-            answer = res.content if hasattr(res, 'content') else str(res)
-        except Exception as e:
-            answer = f"Error generating answer: {e}"
-
-        return {
-            "answer": answer,
-            "context": full_context,
-            "graph_visual_url": "/api/v1/graph/visualize"
-        }
+    except Exception:
+        logger.warning("Không thể ghi thông tin sử dụng mô hình")
 
 
-rag_service = RAGService()
+def trace_token_usage(
+    workspace_id: str,
+    operation: str,
+    model: str,
+    usage: dict,
+    request_id: str | None = None,
+    trace_id: str | None = None,
+    duration_ms: int = 0,
+) -> None:
+    _trace_usage(workspace_id, operation, model, {"id": request_id, "usage": usage}, trace_id, duration_ms)
+
+
+def trace_request_duration(workspace_id: str, operation: str, trace_id: str | None, duration_ms: int) -> None:
+    """Ghi wall-clock time của toàn bộ request (không gắn với 1 model cụ thể)."""
+    _trace_usage(workspace_id, operation, "-", {}, trace_id, duration_ms)
+
+
+def trace_tool_usage(
+    workspace_id: str,
+    operation: str,
+    provider: str,
+    model: str,
+    search_units: int,
+    duration_ms: int,
+    trace_id: str | None = None,
+) -> None:
+    """Ghi usage của external tool (vd. Tavily) không đi qua OpenRouter."""
+    _trace_usage(
+        workspace_id, operation, model, {"usage": {"search_units": search_units}}, trace_id, duration_ms, provider=provider
+    )
+
+
+def embed_texts(workspace_id: str, texts: list[str], input_type: str, trace_id: str | None = None) -> list[list[float]]:
+    if not texts:
+        return []
+    started = time.perf_counter()
+    response = requests.post(
+        f"{OPENROUTER_BASE_URL}/embeddings",
+        headers=_headers(),
+        json={
+            "model": EMBEDDING_MODEL_NAME,
+            "input": texts,
+            "input_type": input_type,
+            "dimensions": EMBEDDING_DIMENSIONS,
+            "encoding_format": "float",
+        },
+        timeout=60,
+    )
+    duration_ms = round((time.perf_counter() - started) * 1000)
+    response.raise_for_status()
+    payload = response.json()
+    _trace_usage(workspace_id, f"embedding_{input_type}", EMBEDDING_MODEL_NAME, payload, trace_id, duration_ms)
+    rows = sorted(payload["data"], key=lambda item: item["index"])
+    embeddings = [item["embedding"] for item in rows]
+    if len(embeddings) != len(texts) or any(len(value) != EMBEDDING_DIMENSIONS for value in embeddings):
+        raise ValueError("Embedding response không đúng số lượng hoặc kích thước")
+    return embeddings
+
+
+def vector_literal(embedding: list[float]) -> str:
+    return "[" + ",".join(str(value) for value in embedding) + "]"
+
+
+def embed_faq(workspace_id: str, question: str, answer: str) -> str:
+    embedding = embed_texts(workspace_id, [f"Câu hỏi: {question}\nTrả lời: {answer}"], "search_document")[0]
+    return vector_literal(embedding)
+
+
+def _vector_search(query: str, params: tuple) -> list[dict]:
+    with connect() as connection, connection.cursor() as cursor:
+        cursor.execute("SET LOCAL hnsw.iterative_scan = strict_order")
+        cursor.execute(query, params)
+        return cursor.fetchall()
+
+
+def _dense_candidates(workspace_id: str, query_vector: str) -> list[dict]:
+    faqs = _vector_search(
+        """SELECT 'faq' AS source, id AS source_id, 0 AS position,
+                  'FAQ: ' || question || E'\nTrả lời: ' || answer AS content,
+                  1 - (embedding <=> %s::vector) AS score
+           FROM faqs WHERE workspace_id = %s AND embedding IS NOT NULL
+           ORDER BY embedding <=> %s::vector LIMIT %s""",
+        (query_vector, workspace_id, query_vector, CANDIDATE_LIMIT),
+    )
+    chunks = _vector_search(
+        """SELECT 'knowledge' AS source, knowledge_id AS source_id, position, content,
+                  1 - (embedding <=> %s::vector) AS score
+           FROM knowledge_chunks WHERE workspace_id = %s AND embedding IS NOT NULL
+           ORDER BY embedding <=> %s::vector LIMIT %s""",
+        (query_vector, workspace_id, query_vector, CANDIDATE_LIMIT),
+    )
+    return sorted(faqs + chunks, key=lambda item: item["score"], reverse=True)[:CANDIDATE_LIMIT]
+
+
+def _dense_faq_candidates(workspace_id: str, query_vector: str) -> list[dict]:
+    return _vector_search(
+        """SELECT 'faq' AS source, id AS source_id, 0 AS position,
+                  'FAQ: ' || question || E'\nTrả lời: ' || answer AS content,
+                  1 - (embedding <=> %s::vector) AS score
+           FROM faqs WHERE workspace_id = %s AND embedding IS NOT NULL
+           ORDER BY embedding <=> %s::vector LIMIT %s""",
+        (query_vector, workspace_id, query_vector, CANDIDATE_LIMIT),
+    )
+
+
+def _dense_knowledge_candidates(workspace_id: str, query_vector: str) -> list[dict]:
+    return _vector_search(
+        """SELECT 'knowledge' AS source, knowledge_id AS source_id, position, content,
+                  1 - (embedding <=> %s::vector) AS score
+           FROM knowledge_chunks WHERE workspace_id = %s AND embedding IS NOT NULL
+           ORDER BY embedding <=> %s::vector LIMIT %s""",
+        (query_vector, workspace_id, query_vector, CANDIDATE_LIMIT),
+    )
+
+
+def _sparse_candidates(workspace_id: str, query: str) -> list[dict]:
+    faqs = fetch_all(
+        """SELECT 'faq' AS source, id AS source_id, 0 AS position,
+                  'FAQ: ' || question || E'\nTrả lời: ' || answer AS content,
+                  ts_rank_cd(to_tsvector('simple', question || ' ' || answer), plainto_tsquery('simple', %s)) AS score
+           FROM faqs
+           WHERE workspace_id = %s AND to_tsvector('simple', question || ' ' || answer) @@ plainto_tsquery('simple', %s)
+           ORDER BY score DESC LIMIT %s""",
+        (query, workspace_id, query, CANDIDATE_LIMIT),
+    )
+    chunks = fetch_all(
+        """SELECT 'knowledge' AS source, knowledge_id AS source_id, position, content,
+                  ts_rank_cd(to_tsvector('simple', content), plainto_tsquery('simple', %s)) AS score
+           FROM knowledge_chunks
+           WHERE workspace_id = %s AND to_tsvector('simple', content) @@ plainto_tsquery('simple', %s)
+           ORDER BY score DESC LIMIT %s""",
+        (query, workspace_id, query, CANDIDATE_LIMIT),
+    )
+    return sorted(faqs + chunks, key=lambda item: item["score"], reverse=True)[:CANDIDATE_LIMIT]
+
+
+def _sparse_faq_candidates(workspace_id: str, query: str) -> list[dict]:
+    return fetch_all(
+        """SELECT 'faq' AS source, id AS source_id, 0 AS position,
+                  'FAQ: ' || question || E'\nTrả lời: ' || answer AS content,
+                  ts_rank_cd(to_tsvector('simple', question || ' ' || answer), plainto_tsquery('simple', %s)) AS score
+           FROM faqs
+           WHERE workspace_id = %s AND to_tsvector('simple', question || ' ' || answer) @@ plainto_tsquery('simple', %s)
+           ORDER BY score DESC LIMIT %s""",
+        (query, workspace_id, query, CANDIDATE_LIMIT),
+    )
+
+
+def _sparse_knowledge_candidates(workspace_id: str, query: str) -> list[dict]:
+    return fetch_all(
+        """SELECT 'knowledge' AS source, knowledge_id AS source_id, position, content,
+                  ts_rank_cd(to_tsvector('simple', content), plainto_tsquery('simple', %s)) AS score
+           FROM knowledge_chunks
+           WHERE workspace_id = %s AND to_tsvector('simple', content) @@ plainto_tsquery('simple', %s)
+           ORDER BY score DESC LIMIT %s""",
+        (query, workspace_id, query, CANDIDATE_LIMIT),
+    )
+
+
+def reciprocal_rank_fusion(*rankings: list[dict]) -> list[dict]:
+    scores = defaultdict(float)
+    documents = {}
+    for ranking in rankings:
+        for rank, document in enumerate(ranking, 1):
+            key = (document["source"], document["source_id"], document["position"])
+            documents[key] = document
+            scores[key] += 1 / (RRF_K + rank)
+    return [documents[key] for key in sorted(scores, key=scores.get, reverse=True)]
+
+
+def rerank(workspace_id: str, query: str, candidates: list[dict], trace_id: str | None = None) -> list[dict]:
+    if not candidates:
+        return []
+    started = time.perf_counter()
+    response = requests.post(
+        f"{OPENROUTER_BASE_URL}/rerank",
+        headers=_headers(),
+        json={
+            "model": RERANK_MODEL_NAME,
+            "query": query,
+            "documents": [item["content"] for item in candidates],
+            "top_n": min(CONTEXT_LIMIT, len(candidates)),
+        },
+        timeout=60,
+    )
+    duration_ms = round((time.perf_counter() - started) * 1000)
+    response.raise_for_status()
+    payload = response.json()
+    _trace_usage(workspace_id, "rerank", RERANK_MODEL_NAME, payload, trace_id, duration_ms)
+    return [candidates[item["index"]] | {"rerank_score": item["relevance_score"]} for item in payload["results"]]
+
+
+def hybrid_retrieve(workspace_id: str, query: str, trace_id: str | None = None) -> list[dict]:
+    query_vector = vector_literal(embed_texts(workspace_id, [query], "search_query", trace_id)[0])
+    fused = reciprocal_rank_fusion(
+        _dense_candidates(workspace_id, query_vector),
+        _sparse_candidates(workspace_id, query),
+    )[:CANDIDATE_LIMIT]
+    return rerank(workspace_id, query, fused, trace_id)
+
+
+def faq_retrieve(workspace_id: str, query: str, trace_id: str | None = None) -> list[dict]:
+    query_vector = vector_literal(embed_texts(workspace_id, [query], "search_query", trace_id)[0])
+    fused = reciprocal_rank_fusion(
+        _dense_faq_candidates(workspace_id, query_vector),
+        _sparse_faq_candidates(workspace_id, query),
+    )[:CANDIDATE_LIMIT]
+    return rerank(workspace_id, query, fused, trace_id)
+
+
+def knowledge_retrieve(workspace_id: str, query: str, trace_id: str | None = None) -> list[dict]:
+    query_vector = vector_literal(embed_texts(workspace_id, [query], "search_query", trace_id)[0])
+    fused = reciprocal_rank_fusion(
+        _dense_knowledge_candidates(workspace_id, query_vector),
+        _sparse_knowledge_candidates(workspace_id, query),
+    )[:CANDIDATE_LIMIT]
+    return rerank(workspace_id, query, fused, trace_id)
