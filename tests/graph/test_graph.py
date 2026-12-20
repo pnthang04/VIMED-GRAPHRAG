@@ -23,7 +23,11 @@ class FakeLLM:
 
 
 def payload():
-    return json.dumps({"entities": [{"name": "High blood pressure", "type": "disease"}, {"name": "headache", "type": "symptom"}], "relations": [{"src": 0, "dst": 1, "relation": "associated with", "evidence_text": "fictional evidence"}]})
+    return json.dumps({"triples": [{"subject": "High blood pressure", "predicate": "associated with", "object": "headache", "evidence_text": "fictional evidence"}]})
+
+
+def ner_payload():
+    return json.dumps({"named_entities": ["High blood pressure", "headache"]})
 
 
 def test_schema_and_normalization():
@@ -35,9 +39,9 @@ def test_schema_and_normalization():
 
 
 def test_extract_retries():
-    llm = FakeLLM(["bad", "{}", payload()])
+    llm = FakeLLM(["bad", "{}", ner_payload(), payload()])
     entities, relations = extract(llm, "title", "fictional evidence")
-    assert len(entities) == 2 and len(relations) == 1 and llm.calls == 3
+    assert len(entities) == 2 and len(relations) == 1 and llm.calls == 4
     llm = FakeLLM(["bad"] * 3)
     with pytest.raises(ValueError):
         extract(llm, "title", "text")
@@ -49,7 +53,7 @@ def test_cli_dry_run(tmp_path, capsys):
     docs = [{"id": str(i), "title": "Imaginary article", "source_url": "https://example.invalid/" + str(i), "summary": "fictional evidence"} for i in range(3)]
     path = tmp_path / "examples.jsonl"
     path.write_text("\n".join(json.dumps(doc) for doc in docs), encoding="utf-8")
-    main([str(path), "--dry-run"], llm=FakeLLM([payload()] * 3))
+    main([str(path), "--dry-run"], llm=FakeLLM([ner_payload(), payload()] * 3))
     assert len(capsys.readouterr().out.splitlines()) == 3
 
 
@@ -66,7 +70,7 @@ def test_store_postgres():
             try:
                 cur.execute(psycopg.sql.SQL("SET search_path TO {} ").format(psycopg.sql.Identifier(schema)))
                 cur.execute(Path("graph/migrations/001_graph.sql").read_text(encoding="utf-8"))
-                entities, relations = extract(FakeLLM([payload()]), "title", "fictional evidence")
+                entities, relations = extract(FakeLLM([ner_payload(), payload()]), "title", "fictional evidence")
                 store_graph(conn, entities, relations, "https://example.invalid", "1")
                 store_graph(conn, entities, relations, "https://example.invalid", "1")
                 cur.execute("SELECT count(*) FROM graph_nodes")
@@ -76,3 +80,33 @@ def test_store_postgres():
             finally:
                 cur.execute("SET search_path TO public")
                 cur.execute(psycopg.sql.SQL("DROP SCHEMA {} CASCADE").format(psycopg.sql.Identifier(schema)))
+
+
+def test_openie_interface_and_imports():
+    import subprocess
+    import sys
+
+    from graph.extract import GraphExtractor
+    from graph.openie import BaseOPENIEModel
+
+    model = GraphExtractor(FakeLLM([ner_payload(), payload()]), "title")
+    assert isinstance(model, BaseOPENIEModel)
+    assert len(model("fictional evidence")["named_entities"]) == 2
+    script = (
+        "import sys; import graph.cli, graph.extract, graph.normalize, graph.openie, "
+        "graph.schema, graph.store; "
+        "assert not any(x.split('.')[0] in {'torch', 'transformers', 'gfmrag', 'langchain', 'langchain_core', 'langchain_openai'} "
+        "for x in sys.modules)"
+    )
+    subprocess.run([sys.executable, "-c", script], check=True)
+
+
+def test_invalid_ner_schema_and_unsupported_evidence():
+    from graph.openie import LLMOPENIEModel
+
+    with pytest.raises(ValueError):
+        LLMOPENIEModel(FakeLLM(['{"named_entities": [42]}'])).ner("text")
+    triple = json.dumps({"triples": [{"subject": "A", "predicate": "causes",
+                                       "object": "B", "evidence_text": "absent"}]})
+    _, relations = extract(FakeLLM(['{"named_entities": ["A", "B"]}', triple]), "", "A and B")
+    assert relations == []

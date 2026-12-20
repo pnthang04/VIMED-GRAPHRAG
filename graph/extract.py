@@ -7,7 +7,8 @@ import urllib.error
 import urllib.request
 from typing import Protocol
 
-from graph.schema import parse_graph
+from graph.openie import LLMOPENIEModel
+from graph.schema import Entity, Relation
 
 logger = logging.getLogger(__name__)
 
@@ -19,8 +20,8 @@ class LLM(Protocol):
 class OpenAICompatible:
     def __init__(self, model: str):
         self.model = model
-        self.base_url = os.environ["OPENROUTER_BASE_URL"].rstrip("/")
-        self.api_key = os.environ["OPENROUTER_API_KEY"]
+        self.base_url = (os.environ.get("OPENAI_BASE_URL") or os.environ["OPENROUTER_BASE_URL"]).rstrip("/")
+        self.api_key = os.environ.get("OPENAI_API_KEY") or os.environ["OPENROUTER_API_KEY"]
 
     def complete(self, prompt: str) -> str:
         payload = json.dumps({"model": self.model, "messages": [{"role": "user", "content": prompt}]}).encode()
@@ -35,18 +36,26 @@ class OpenAICompatible:
             raise RuntimeError(f"LLM HTTP error: {exc.code}") from None
 
 
+class GraphExtractor(LLMOPENIEModel):
+    pass
+
+
 def extract(llm: LLM, title: str, text: str):
-    prompt = ("Extract entities and supported relations from the document below. Return only JSON: "
-              '{"entities":[{"name":"...","type":"disease|symptom|risk_factor|test|drug_class|complication|body_part|other"}],'
-              '"relations":[{"src":0,"dst":1,"relation":"...","evidence_text":"exact quote"}]}. '
-              "src and dst are zero-based entity indices. Evidence must be an exact substring of the document. "
-              + json.dumps({"title": title, "text": text}, ensure_ascii=False))
+    model = GraphExtractor(llm, title)
     for attempt in range(3):
         try:
-            entities, relations = parse_graph(json.loads(llm.complete(prompt)))
-            if any(r.evidence_text not in text for r in relations):
-                raise ValueError("Evidence is not in document")
-            return entities, relations
+            data = model(text)
+            entities = {name: Entity(name, "other") for name in data["named_entities"]}
+            relations = []
+            for triple in data["triples"]:
+                if triple["evidence_text"] not in text:
+                    continue
+                for name in (triple["subject"], triple["object"]):
+                    if name not in entities:
+                        entities[name] = Entity(name, "other")
+                relations.append(Relation(entities[triple["subject"]], entities[triple["object"]],
+                                          triple["predicate"], triple["evidence_text"]))
+            return list(entities.values()), relations
         except (ValueError, TypeError, KeyError):
             if attempt == 2:
                 logger.error("Invalid LLM response after three attempts")
