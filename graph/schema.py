@@ -1,0 +1,42 @@
+from dataclasses import dataclass
+
+TYPES = frozenset({"disease", "symptom", "risk_factor", "test", "drug_class", "complication", "body_part", "other"})
+
+
+@dataclass(frozen=True)
+class Entity:
+    name: str
+    type: str
+
+    def __post_init__(self):
+        if not isinstance(self.name, str) or not self.name.strip() or self.type not in TYPES:
+            raise ValueError("Invalid entity")
+
+
+@dataclass(frozen=True)
+class Relation:
+    src: Entity
+    dst: Entity
+    relation: str
+    evidence_text: str
+
+    def __post_init__(self):
+        if not all(isinstance(x, str) and x.strip() for x in (self.relation, self.evidence_text)):
+            raise ValueError("Invalid relation")
+
+
+def parse_graph(data):
+    if not isinstance(data, dict) or set(data) != {"entities", "relations"}:
+        raise ValueError("Expected entities and relations")
+    if not isinstance(data["entities"], list) or not isinstance(data["relations"], list):
+        raise ValueError("Expected arrays")
+    entities = [Entity(**item) for item in data["entities"]]
+    relations = []
+    for item in data["relations"]:
+        if not isinstance(item, dict) or set(item) != {"src", "dst", "relation", "evidence_text"}:
+            raise ValueError("Invalid relation fields")
+        src, dst = item["src"], item["dst"]
+        if not all(type(i) is int and 0 <= i < len(entities) for i in (src, dst)):
+            raise ValueError("Invalid entity index")
+        relations.append(Relation(entities[src], entities[dst], item["relation"], item["evidence_text"]))
+    return entities, relations
