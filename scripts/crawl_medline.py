@@ -22,12 +22,13 @@ UA = "ViMedResearchBot/0.1 (+https://github.com/pnthang04/VIMED-GRAPHRAG)"
 BASE = "https://medlineplus.gov/"
 OUT = pathlib.Path(os.environ.get("VIMED_DATA_DIR", "data_local/medline"))  # ngoài git: thư mục này nằm trong .gitignore
 DELAY = 3.0
-TARGET = 50
+TARGET = 300
 TODAY = datetime.date.today().isoformat()
 NON_TOPIC = {"healthtopics", "druginformation", "encyclopedia", "genetics", "lab-tests",
              "about", "whatsnew", "spanish", "developers", "criteria", "usingcontent"}
 
 last_request = [0.0]
+GROUP_OF = {}
 
 
 def polite_get(url):
@@ -117,6 +118,7 @@ def main():
                 continue
             found.append(href)
         per_group.append(found)
+        GROUP_OF.update({h: grp for h in found})
         print("group", grp, len(found), flush=True)
 
     picked, seen = [], set()
@@ -137,7 +139,7 @@ def main():
     entries = []
     for url in picked:
         final, status, raw = polite_get(url)
-        entry = {"url_requested": url, "url_final": final, "retrieved": TODAY,
+        entry = {"url_requested": url, "group": GROUP_OF.get(url, ""), "url_final": final, "retrieved": TODAY,
                  "http_status": status, "sha256_raw_html": hashlib.sha256(raw).hexdigest() if status == 200 else None}
         if status != 200:
             entry.update(status_label="lỗi", reason=f"HTTP {status}")
