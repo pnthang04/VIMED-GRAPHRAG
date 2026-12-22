@@ -9,19 +9,27 @@ import re
 from abc import ABC, abstractmethod
 
 
-def extract_json_dict(text):
-    """Decode a JSON object, optionally surrounded by explanatory text."""
+def extract_json_value(text):
+    """Decode a JSON object or array, optionally surrounded by explanatory text."""
     if not isinstance(text, str):
         raise ValueError("Expected JSON text")
     decoder = json.JSONDecoder()
-    for match in re.finditer(r"\{", text):
+    for match in re.finditer(r"[\[{]", text):
         try:
             value, _ = decoder.raw_decode(text[match.start():])
         except json.JSONDecodeError:
             continue
-        if isinstance(value, dict):
+        if isinstance(value, (dict, list)):
             return value
-    raise ValueError("Expected JSON object")
+    raise ValueError("Expected JSON object or array")
+
+
+def extract_json_dict(text):
+    """Decode a JSON object, optionally surrounded by explanatory text."""
+    value = extract_json_value(text)
+    if not isinstance(value, dict):
+        raise ValueError("Expected JSON object")
+    return value
 
 
 def processing_phrases(phrase):
@@ -44,8 +52,8 @@ class LLMOPENIEModel(BaseOPENIEModel):
     def ner(self, text):
         prompt = ("Extract named entities from the passage. Return JSON with named_entities "
                   "as an array of strings. " + json.dumps({"title": self.title, "passage": text}))
-        data = extract_json_dict(self.llm.complete(prompt))
-        names = data.get("named_entities")
+        data = extract_json_value(self.llm.complete(prompt))
+        names = data.get("named_entities") if isinstance(data, dict) else data
         if not isinstance(names, list) or any(not isinstance(n, str) or not n.strip() for n in names):
             raise ValueError("Invalid named_entities")
         return list(dict.fromkeys(n for n in names if processing_phrases(n)))
@@ -56,8 +64,8 @@ class LLMOPENIEModel(BaseOPENIEModel):
                   "Return JSON triples as an array of objects with subject, predicate, object, "
                   "and evidence_text (an exact nonempty substring of the passage). "
                   + json.dumps({"passage": text, "named_entities": names}))
-        data = extract_json_dict(self.llm.complete(prompt))
-        triples = data.get("triples")
+        data = extract_json_value(self.llm.complete(prompt))
+        triples = data.get("triples") if isinstance(data, dict) else data
         if not isinstance(triples, list):
             raise ValueError("Invalid triples")
         for triple in triples:

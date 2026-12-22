@@ -30,6 +30,29 @@ def ner_payload():
     return json.dumps({"named_entities": ["High blood pressure", "headache"]})
 
 
+@pytest.mark.parametrize("ner_array", [False, True])
+@pytest.mark.parametrize("triples_array", [False, True])
+def test_openie_accepts_arrays_and_objects(ner_array, triples_array):
+    from graph.openie import LLMOPENIEModel
+
+    names = ["A", "B"]
+    triples = [{"subject": "A", "predicate": "relates to", "object": "B",
+                "evidence_text": "A relates to B"}]
+    ner = names if ner_array else {"named_entities": names}
+    graph = triples if triples_array else {"triples": triples}
+    model = LLMOPENIEModel(FakeLLM([json.dumps(ner), json.dumps(graph)]))
+    assert model("A relates to B") == {"named_entities": names, "triples": triples}
+
+
+def test_openie_rejects_invalid_bare_arrays():
+    from graph.openie import LLMOPENIEModel
+
+    with pytest.raises(ValueError, match="Invalid named_entities"):
+        LLMOPENIEModel(FakeLLM(['[42]'])).ner("text")
+    with pytest.raises(ValueError, match="Invalid triple"):
+        LLMOPENIEModel(FakeLLM(['["A"]', '[{"subject": "A"}]']))("text")
+
+
 def test_schema_and_normalization():
     assert normalize(Entity("  HIGH   blood pressure ", "disease")).name == "hypertension"
     with pytest.raises(ValueError):
