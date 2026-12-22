@@ -133,3 +133,21 @@ def test_invalid_ner_schema_and_unsupported_evidence():
                                        "object": "B", "evidence_text": "absent"}]})
     _, relations = extract(FakeLLM(['{"named_entities": ["A", "B"]}', triple]), "", "A and B")
     assert relations == []
+
+
+def test_truncated_triple_array_is_rejected_not_nested():
+    from graph.openie import LLMOPENIEModel
+
+    truncated = ('```json\n[\n  {"subject": "A", "predicate": "is", "object": "B", '
+                 '"evidence_text": "A is B"},\n  {"subject": "A", "predicate": "can", "object": "')
+    with pytest.raises(ValueError, match="Invalid or truncated JSON"):
+        LLMOPENIEModel(FakeLLM(['["A"]', truncated]))("A is B")
+
+
+def test_duplicate_triples_are_removed_and_fenced_array_parses():
+    from graph.openie import LLMOPENIEModel
+
+    triple = {"subject": "A", "predicate": "is", "object": "B", "evidence_text": "A is B"}
+    fenced = "```json\n" + json.dumps([triple, triple]) + "\n```"
+    graph = LLMOPENIEModel(FakeLLM(['["A"]', fenced]))("A is B")
+    assert graph["triples"] == [triple]

@@ -10,18 +10,23 @@ from abc import ABC, abstractmethod
 
 
 def extract_json_value(text):
-    """Decode a JSON object or array, optionally surrounded by explanatory text."""
+    """Decode the first JSON object or array in the text (optionally inside a code fence).
+
+    Only the first opening bracket is tried: if that value is truncated or invalid, raise
+    instead of scanning into a nested object.
+    """
     if not isinstance(text, str):
         raise ValueError("Expected JSON text")
-    decoder = json.JSONDecoder()
-    for match in re.finditer(r"[\[{]", text):
-        try:
-            value, _ = decoder.raw_decode(text[match.start():])
-        except json.JSONDecodeError:
-            continue
-        if isinstance(value, (dict, list)):
-            return value
-    raise ValueError("Expected JSON object or array")
+    match = re.search(r"[\[{]", text)
+    if match is None:
+        raise ValueError("Expected JSON object or array")
+    try:
+        value, _ = json.JSONDecoder().raw_decode(text[match.start():])
+    except json.JSONDecodeError as err:
+        raise ValueError("Invalid or truncated JSON") from err
+    if not isinstance(value, (dict, list)):
+        raise ValueError("Expected JSON object or array")
+    return value
 
 
 def extract_json_dict(text):
@@ -61,7 +66,7 @@ class LLMOPENIEModel(BaseOPENIEModel):
     def __call__(self, text):
         names = self.ner(text)
         prompt = ("Construct an RDF graph from the passage and named entities. Resolve pronouns. "
-                  "Return JSON triples as an array of objects with subject, predicate, object, "
+                  "Return at most 30 JSON triples as an array of objects with subject, predicate, object, "
                   "and evidence_text (an exact nonempty substring of the passage). "
                   + json.dumps({"passage": text, "named_entities": names}))
         data = extract_json_value(self.llm.complete(prompt))
@@ -73,4 +78,10 @@ class LLMOPENIEModel(BaseOPENIEModel):
                 or set(triple) != {"subject", "predicate", "object", "evidence_text"}
                 or any(not isinstance(v, str) or not v.strip() for v in triple.values())):
                 raise ValueError("Invalid triple")
-        return {"named_entities": names, "triples": triples}
+        seen, unique = set(), []
+        for triple in triples:
+            key = tuple(triple[k] for k in ("subject", "predicate", "object", "evidence_text"))
+            if key not in seen:
+                seen.add(key)
+                unique.append(triple)
+        return {"named_entities": names, "triples": unique}
