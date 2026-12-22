@@ -49,8 +49,17 @@ def test_openie_rejects_invalid_bare_arrays():
 
     with pytest.raises(ValueError, match="Invalid named_entities"):
         LLMOPENIEModel(FakeLLM(['[42]'])).ner("text")
-    with pytest.raises(ValueError, match="Invalid triple"):
-        LLMOPENIEModel(FakeLLM(['["A"]', '[{"subject": "A"}]']))("text")
+    graph = LLMOPENIEModel(FakeLLM(['["A"]', '[{"subject": "A"}]']))("text")
+    assert graph["triples"] == []
+
+
+def test_malformed_triple_is_dropped_and_others_kept():
+    from graph.openie import LLMOPENIEModel
+
+    good = {"subject": "A", "predicate": "is", "object": "B", "evidence_text": "A is B"}
+    bad = {"subject": "A", "predicate": "is not", "object": "", "evidence_text": "A is not"}
+    graph = LLMOPENIEModel(FakeLLM(['["A"]', json.dumps([bad, good])]))("A is B")
+    assert graph["triples"] == [good]
 
 
 def test_schema_and_normalization():
