@@ -73,13 +73,14 @@ class LLMOPENIEModel(BaseOPENIEModel):
         triples = data.get("triples") if isinstance(data, dict) else data
         if not isinstance(triples, list):
             raise ValueError("Invalid triples")
-        for triple in triples:
-            if (not isinstance(triple, dict)
-                or set(triple) != {"subject", "predicate", "object", "evidence_text"}
-                or any(not isinstance(v, str) or not v.strip() for v in triple.values())):
-                raise ValueError("Invalid triple")
         seen, unique = set(), []
         for triple in triples:
+            # Drop malformed triples instead of rejecting the whole passage: greedy decoding
+            # repeats the same output on retry, so one bad triple would fail every attempt.
+            if (not isinstance(triple, dict)
+                    or set(triple) != {"subject", "predicate", "object", "evidence_text"}
+                    or any(not isinstance(v, str) or not v.strip() for v in triple.values())):
+                continue
             key = tuple(triple[k] for k in ("subject", "predicate", "object", "evidence_text"))
             if key not in seen:
                 seen.add(key)
