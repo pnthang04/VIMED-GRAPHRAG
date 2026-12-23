@@ -30,7 +30,11 @@ def payload():
 
 
 def ner_payload():
-    return json.dumps({"named_entities": ["High blood pressure", "headache"]})
+    return json.dumps({"named_entities": [{"name": "High blood pressure", "type": "disease"},
+                                           {"name": "headache", "type": "symptom"}]})
+
+
+TYPED = json.dumps([{"name": "A", "type": "disease"}, {"name": "B", "type": "symptom"}])
 
 
 def triple(subject="A", predicate="has_symptom", obj="B", evidence="A causes B"):
@@ -69,7 +73,7 @@ def test_off_schema_and_malformed_triples_are_dropped():
     from graph.openie import LLMOPENIEModel
 
     bad = [triple(predicate="can"), triple(obj="cause"), triple(obj=""), triple(obj="A")]
-    model = LLMOPENIEModel(FakeLLM(['["A", "B"]', json.dumps(bad + [triple(subject="a")])]))
+    model = LLMOPENIEModel(FakeLLM([TYPED, json.dumps(bad + [triple(subject="a")])]))
     assert model("A causes B")["triples"] == [triple()]
 
 
@@ -78,14 +82,14 @@ def test_truncated_triple_array_is_rejected_not_nested():
 
     truncated = '```json\n[\n  ' + json.dumps(triple()) + ',\n  {"subject": "A", "object": "'
     with pytest.raises(ValueError, match="Invalid or truncated JSON"):
-        LLMOPENIEModel(FakeLLM(['["A", "B"]', truncated]))("A causes B")
+        LLMOPENIEModel(FakeLLM([TYPED, truncated]))("A causes B")
 
 
 def test_duplicate_triples_are_removed_and_fenced_array_parses():
     from graph.openie import LLMOPENIEModel
 
     fenced = "```json\n" + json.dumps([triple(), triple()]) + "\n```"
-    graph = LLMOPENIEModel(FakeLLM(['["A", "B"]', fenced]))("A causes B")
+    graph = LLMOPENIEModel(FakeLLM([TYPED, fenced]))("A causes B")
     assert graph["triples"] == [triple()]
 
 
@@ -169,3 +173,16 @@ def test_invalid_ner_schema_and_unsupported_evidence():
                                        "object": "B", "evidence_text": "absent"}]})
     _, relations = extract(FakeLLM(['{"named_entities": ["A", "B"]}', triple]), "", "A and B")
     assert relations == []
+
+
+def test_object_type_must_match_relation_and_organisations_are_skipped():
+    from graph.openie import LLMOPENIEModel
+
+    ner = [{"name": "A", "type": "disease"}, {"name": "B", "type": "test"},
+           {"name": "National Institute of B", "type": "other"}]
+    wrong = triple(predicate="has_symptom")
+    right = triple(predicate="diagnosed_by")
+    model = LLMOPENIEModel(FakeLLM([json.dumps(ner), json.dumps([wrong, right])]))
+    graph = model("A, B, National Institute of B")
+    assert graph["named_entities"] == {"A": "disease", "B": "test"}
+    assert graph["triples"] == [right]

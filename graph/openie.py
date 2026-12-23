@@ -8,7 +8,10 @@ import json
 import re
 from abc import ABC, abstractmethod
 
-from graph.schema import RELATIONS, TYPES
+from graph.schema import OBJECT_TYPES, RELATIONS, SUBJECT_TYPES, TYPES
+
+# organisations are sources of the article, not medical entities
+ORGANISATION = re.compile(r"\b(institutes?|NIH|NIDDK|library of medicine|centers for disease)\b", re.I)
 
 
 def extract_json_value(text):
@@ -75,7 +78,7 @@ class LLMOPENIEModel(BaseOPENIEModel):
             if not isinstance(name, str) or not processing_phrases(name):
                 continue
             name = name.strip()
-            if name.lower() in seen or name.lower() not in source:
+            if name.lower() in seen or name.lower() not in source or ORGANISATION.search(name):
                 continue
             seen.add(name.lower())
             entities[name] = kind if kind in TYPES else "other"
@@ -109,6 +112,9 @@ class LLMOPENIEModel(BaseOPENIEModel):
             obj = names.get(triple["object"].strip().lower())
             key = (subject, triple["predicate"], obj)
             if triple["predicate"] not in RELATIONS or not subject or not obj or subject == obj or key in seen:
+                continue
+            if (entities[subject] not in SUBJECT_TYPES
+                    or entities[obj] not in OBJECT_TYPES[triple["predicate"]]):
                 continue
             seen.add(key)
             unique.append(dict(triple, subject=subject, object=obj))
