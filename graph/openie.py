@@ -67,7 +67,10 @@ class LLMOPENIEModel(BaseOPENIEModel):
                   "and adjectives on their own. Return JSON with named_entities as an array of objects with "
                   "name and type, where type is one of: " + ", ".join(sorted(TYPES)) + ". "
                   + json.dumps({"title": self.title, "passage": text}))
-        data = extract_json_value(self.llm.complete(prompt))
+        # One entity written as {"X", "type": ...} (key "name" missing) would invalidate the whole list.
+        answer = re.sub(r'\{\s*("(?:[^"\\]|\\.)*")\s*,\s*"type"', r'{"name": \1, "type"',
+                        self.llm.complete(prompt))
+        data = extract_json_value(answer)
         items = data.get("named_entities") if isinstance(data, dict) else data
         if not isinstance(items, list):
             raise ValueError("Invalid named_entities")
