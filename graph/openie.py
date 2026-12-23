@@ -100,6 +100,11 @@ class LLMOPENIEModel(BaseOPENIEModel):
         if not isinstance(triples, list):
             raise ValueError("Invalid triples")
         names = {name.lower(): name for name in entities}
+        # NER often omits the article's own topic, which is the subject of most triples. Accept the
+        # title as a subject, and list it as an entity only if a kept triple uses it.
+        topic, types = self.title.strip(), dict(entities)
+        if topic and topic.lower() not in names and not ORGANISATION.search(topic):
+            names[topic.lower()], types[topic] = topic, "other"
         seen, unique = set(), []
         for triple in triples:
             # Drop malformed or off-schema triples instead of rejecting the whole passage: greedy
@@ -113,9 +118,10 @@ class LLMOPENIEModel(BaseOPENIEModel):
             key = (subject, triple["predicate"], obj)
             if triple["predicate"] not in RELATIONS or not subject or not obj or subject == obj or key in seen:
                 continue
-            if (entities[subject] not in SUBJECT_TYPES
-                    or entities[obj] not in OBJECT_TYPES[triple["predicate"]]):
+            if (types[subject] not in SUBJECT_TYPES
+                    or types[obj] not in OBJECT_TYPES[triple["predicate"]]):
                 continue
             seen.add(key)
             unique.append(dict(triple, subject=subject, object=obj))
+            entities.update({subject: types[subject], obj: types[obj]})
         return {"named_entities": entities, "triples": unique}

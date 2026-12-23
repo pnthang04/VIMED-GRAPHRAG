@@ -93,6 +93,19 @@ def test_duplicate_triples_are_removed_and_fenced_array_parses():
     assert graph["triples"] == [triple()]
 
 
+def test_title_missing_from_ner_can_be_a_subject():
+    from graph.openie import LLMOPENIEModel
+
+    ner = json.dumps([{"name": "cough", "type": "symptom"}])
+    used = json.dumps([triple("croup", obj="cough", evidence="a cough")])
+    graph = LLMOPENIEModel(FakeLLM([ner, used]), "Croup")("It causes a cough")
+    assert graph["named_entities"] == {"cough": "symptom", "Croup": "other"}
+    assert graph["triples"] == [triple("Croup", obj="cough", evidence="a cough")]
+
+    unused = LLMOPENIEModel(FakeLLM([ner, "[]"]), "Croup")("It causes a cough")
+    assert unused["named_entities"] == {"cough": "symptom"}
+
+
 def test_schema_and_normalization():
     assert normalize(Entity("  HIGH   blood pressure ", "disease")).name == "hypertension"
     with pytest.raises(ValueError):
