@@ -45,14 +45,11 @@ def extract(llm: LLM, title: str, text: str):
     for attempt in range(3):
         try:
             data = model(text)
-            entities = {name: Entity(name, "other") for name in data["named_entities"]}
+            entities = {name: Entity(name, kind) for name, kind in data["named_entities"].items()}
             relations = []
             for triple in data["triples"]:
                 if triple["evidence_text"] not in text:
                     continue
-                for name in (triple["subject"], triple["object"]):
-                    if name not in entities:
-                        entities[name] = Entity(name, "other")
                 relations.append(Relation(entities[triple["subject"]], entities[triple["object"]],
                                           triple["predicate"], triple["evidence_text"]))
             return list(entities.values()), relations

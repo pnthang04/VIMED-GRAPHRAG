@@ -22,12 +22,23 @@ class FakeLLM:
         return next(self.answers)
 
 
+PASSAGE = "High blood pressure causes headache"  # fictional
+
+
 def payload():
-    return json.dumps({"triples": [{"subject": "High blood pressure", "predicate": "associated with", "object": "headache", "evidence_text": "fictional evidence"}]})
+    return json.dumps({"triples": [{"subject": "High blood pressure", "predicate": "has_symptom", "object": "headache", "evidence_text": PASSAGE}]})
 
 
 def ner_payload():
-    return json.dumps({"named_entities": ["High blood pressure", "headache"]})
+    return json.dumps({"named_entities": [{"name": "High blood pressure", "type": "disease"},
+                                           {"name": "headache", "type": "symptom"}]})
+
+
+TYPED = json.dumps([{"name": "A", "type": "disease"}, {"name": "B", "type": "symptom"}])
+
+
+def triple(subject="A", predicate="has_symptom", obj="B", evidence="A causes B"):
+    return {"subject": subject, "predicate": predicate, "object": obj, "evidence_text": evidence}
 
 
 @pytest.mark.parametrize("ner_array", [False, True])
@@ -35,13 +46,11 @@ def ner_payload():
 def test_openie_accepts_arrays_and_objects(ner_array, triples_array):
     from graph.openie import LLMOPENIEModel
 
-    names = ["A", "B"]
-    triples = [{"subject": "A", "predicate": "relates to", "object": "B",
-                "evidence_text": "A relates to B"}]
-    ner = names if ner_array else {"named_entities": names}
-    graph = triples if triples_array else {"triples": triples}
+    items = [{"name": "A", "type": "disease"}, {"name": "B", "type": "symptom"}]
+    ner = items if ner_array else {"named_entities": items}
+    graph = [triple()] if triples_array else {"triples": [triple()]}
     model = LLMOPENIEModel(FakeLLM([json.dumps(ner), json.dumps(graph)]))
-    assert model("A relates to B") == {"named_entities": names, "triples": triples}
+    assert model("A causes B") == {"named_entities": {"A": "disease", "B": "symptom"}, "triples": [triple()]}
 
 
 def test_openie_rejects_invalid_bare_arrays():
@@ -49,17 +58,39 @@ def test_openie_rejects_invalid_bare_arrays():
 
     with pytest.raises(ValueError, match="Invalid named_entities"):
         LLMOPENIEModel(FakeLLM(['[42]'])).ner("text")
-    graph = LLMOPENIEModel(FakeLLM(['["A"]', '[{"subject": "A"}]']))("text")
+    graph = LLMOPENIEModel(FakeLLM(['["A"]', '[{"subject": "A"}]']))("A")
     assert graph["triples"] == []
 
 
-def test_malformed_triple_is_dropped_and_others_kept():
+def test_entities_must_appear_in_passage_and_unknown_type_becomes_other():
     from graph.openie import LLMOPENIEModel
 
-    good = {"subject": "A", "predicate": "is", "object": "B", "evidence_text": "A is B"}
-    bad = {"subject": "A", "predicate": "is not", "object": "", "evidence_text": "A is not"}
-    graph = LLMOPENIEModel(FakeLLM(['["A"]', json.dumps([bad, good])]))("A is B")
-    assert graph["triples"] == [good]
+    items = [{"name": "A", "type": "nonsense"}, {"name": "invented", "type": "disease"}, "a"]
+    assert LLMOPENIEModel(FakeLLM([json.dumps(items)])).ner("A causes B") == {"A": "other"}
+
+
+def test_off_schema_and_malformed_triples_are_dropped():
+    from graph.openie import LLMOPENIEModel
+
+    bad = [triple(predicate="can"), triple(obj="cause"), triple(obj=""), triple(obj="A")]
+    model = LLMOPENIEModel(FakeLLM([TYPED, json.dumps(bad + [triple(subject="a")])]))
+    assert model("A causes B")["triples"] == [triple()]
+
+
+def test_truncated_triple_array_is_rejected_not_nested():
+    from graph.openie import LLMOPENIEModel
+
+    truncated = '```json\n[\n  ' + json.dumps(triple()) + ',\n  {"subject": "A", "object": "'
+    with pytest.raises(ValueError, match="Invalid or truncated JSON"):
+        LLMOPENIEModel(FakeLLM([TYPED, truncated]))("A causes B")
+
+
+def test_duplicate_triples_are_removed_and_fenced_array_parses():
+    from graph.openie import LLMOPENIEModel
+
+    fenced = "```json\n" + json.dumps([triple(), triple()]) + "\n```"
+    graph = LLMOPENIEModel(FakeLLM([TYPED, fenced]))("A causes B")
+    assert graph["triples"] == [triple()]
 
 
 def test_schema_and_normalization():
@@ -72,7 +103,7 @@ def test_schema_and_normalization():
 
 def test_extract_retries():
     llm = FakeLLM(["bad", "{}", ner_payload(), payload()])
-    entities, relations = extract(llm, "title", "fictional evidence")
+    entities, relations = extract(llm, "title", PASSAGE)
     assert len(entities) == 2 and len(relations) == 1 and llm.calls == 4
     llm = FakeLLM(["bad"] * 3)
     with pytest.raises(ValueError):
@@ -82,7 +113,7 @@ def test_extract_retries():
 
 def test_cli_dry_run(tmp_path, capsys):
     # Fictional illustrations, not real medical data.
-    docs = [{"id": str(i), "title": "Imaginary article", "source_url": "https://example.invalid/" + str(i), "summary": "fictional evidence"} for i in range(3)]
+    docs = [{"id": str(i), "title": "Imaginary article", "source_url": "https://example.invalid/" + str(i), "summary": PASSAGE} for i in range(3)]
     path = tmp_path / "examples.jsonl"
     path.write_text("\n".join(json.dumps(doc) for doc in docs), encoding="utf-8")
     main([str(path), "--dry-run"], llm=FakeLLM([ner_payload(), payload()] * 3))
@@ -102,7 +133,7 @@ def test_store_postgres():
             try:
                 cur.execute(psycopg.sql.SQL("SET search_path TO {} ").format(psycopg.sql.Identifier(schema)))
                 cur.execute(Path("graph/migrations/001_graph.sql").read_text(encoding="utf-8"))
-                entities, relations = extract(FakeLLM([ner_payload(), payload()]), "title", "fictional evidence")
+                entities, relations = extract(FakeLLM([ner_payload(), payload()]), "title", PASSAGE)
                 store_graph(conn, entities, relations, "https://example.invalid", "1")
                 store_graph(conn, entities, relations, "https://example.invalid", "1")
                 cur.execute("SELECT count(*) FROM graph_nodes")
@@ -123,7 +154,7 @@ def test_openie_interface_and_imports():
 
     model = GraphExtractor(FakeLLM([ner_payload(), payload()]), "title")
     assert isinstance(model, BaseOPENIEModel)
-    assert len(model("fictional evidence")["named_entities"]) == 2
+    assert len(model(PASSAGE)["named_entities"]) == 2
     script = (
         "import sys; import graph.cli, graph.extract, graph.normalize, graph.openie, "
         "graph.schema, graph.store; "
@@ -144,19 +175,14 @@ def test_invalid_ner_schema_and_unsupported_evidence():
     assert relations == []
 
 
-def test_truncated_triple_array_is_rejected_not_nested():
+def test_object_type_must_match_relation_and_organisations_are_skipped():
     from graph.openie import LLMOPENIEModel
 
-    truncated = ('```json\n[\n  {"subject": "A", "predicate": "is", "object": "B", '
-                 '"evidence_text": "A is B"},\n  {"subject": "A", "predicate": "can", "object": "')
-    with pytest.raises(ValueError, match="Invalid or truncated JSON"):
-        LLMOPENIEModel(FakeLLM(['["A"]', truncated]))("A is B")
-
-
-def test_duplicate_triples_are_removed_and_fenced_array_parses():
-    from graph.openie import LLMOPENIEModel
-
-    triple = {"subject": "A", "predicate": "is", "object": "B", "evidence_text": "A is B"}
-    fenced = "```json\n" + json.dumps([triple, triple]) + "\n```"
-    graph = LLMOPENIEModel(FakeLLM(['["A"]', fenced]))("A is B")
-    assert graph["triples"] == [triple]
+    ner = [{"name": "A", "type": "disease"}, {"name": "B", "type": "test"},
+           {"name": "National Institute of B", "type": "other"}]
+    wrong = triple(predicate="has_symptom")
+    right = triple(predicate="diagnosed_by")
+    model = LLMOPENIEModel(FakeLLM([json.dumps(ner), json.dumps([wrong, right])]))
+    graph = model("A, B, National Institute of B")
+    assert graph["named_entities"] == {"A": "disease", "B": "test"}
+    assert graph["triples"] == [right]
