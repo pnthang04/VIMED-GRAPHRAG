@@ -106,6 +106,13 @@ def test_title_missing_from_ner_can_be_a_subject():
     assert unused["named_entities"] == {"cough": "symptom"}
 
 
+def test_entity_with_missing_name_key_is_repaired():
+    from graph.openie import LLMOPENIEModel
+
+    broken = '[{"name": "A", "type": "disease"}, {\n "B",\n "type": "symptom"}]'
+    assert LLMOPENIEModel(FakeLLM([broken])).ner("A causes B") == {"A": "disease", "B": "symptom"}
+
+
 def test_schema_and_normalization():
     assert normalize(Entity("  HIGH   blood pressure ", "disease")).name == "hypertension"
     with pytest.raises(ValueError):
