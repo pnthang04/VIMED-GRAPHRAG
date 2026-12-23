@@ -1,6 +1,16 @@
 from dataclasses import dataclass
 
-TYPES = frozenset({"disease", "symptom", "risk_factor", "test", "drug_class", "complication", "body_part", "other"})
+TYPES = frozenset({"disease", "symptom", "risk_factor", "test", "drug_class", "treatment", "complication", "body_part", "other"})
+# relation -> direction, shown to the model and enforced on its output
+RELATIONS = {
+    "has_symptom": "disease -> symptom",
+    "has_risk_factor": "disease -> cause or risk factor",
+    "diagnosed_by": "disease -> test",
+    "treated_by": "disease -> treatment or drug class",
+    "has_complication": "disease -> complication",
+    "affects": "disease -> body part",
+    "is_a": "disease or subtype -> broader category",
+}
 
 
 @dataclass(frozen=True)

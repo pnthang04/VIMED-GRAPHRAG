@@ -8,6 +8,8 @@ import json
 import re
 from abc import ABC, abstractmethod
 
+from graph.schema import RELATIONS, TYPES
+
 
 def extract_json_value(text):
     """Decode the first JSON object or array in the text (optionally inside a code fence).
@@ -55,34 +57,59 @@ class LLMOPENIEModel(BaseOPENIEModel):
         self.title = title
 
     def ner(self, text):
-        prompt = ("Extract named entities from the passage. Return JSON with named_entities "
-                  "as an array of strings. " + json.dumps({"title": self.title, "passage": text}))
+        """Return {name: type} for the medical entities that literally appear in the title or text."""
+        prompt = ("Extract the medical entities from the passage. Include only diseases, symptoms, causes "
+                  "and risk factors, tests, treatments, drug classes, complications and body parts. Each name "
+                  "is a short noun phrase copied from the passage. Exclude organizations, people, ages, verbs "
+                  "and adjectives on their own. Return JSON with named_entities as an array of objects with "
+                  "name and type, where type is one of: " + ", ".join(sorted(TYPES)) + ". "
+                  + json.dumps({"title": self.title, "passage": text}))
         data = extract_json_value(self.llm.complete(prompt))
-        names = data.get("named_entities") if isinstance(data, dict) else data
-        if not isinstance(names, list) or any(not isinstance(n, str) or not n.strip() for n in names):
+        items = data.get("named_entities") if isinstance(data, dict) else data
+        if not isinstance(items, list):
             raise ValueError("Invalid named_entities")
-        return list(dict.fromkeys(n for n in names if processing_phrases(n)))
+        source = (self.title + "\n" + text).lower()
+        entities, seen = {}, set()
+        for item in items:
+            name, kind = (item.get("name"), item.get("type")) if isinstance(item, dict) else (item, "other")
+            if not isinstance(name, str) or not processing_phrases(name):
+                continue
+            name = name.strip()
+            if name.lower() in seen or name.lower() not in source:
+                continue
+            seen.add(name.lower())
+            entities[name] = kind if kind in TYPES else "other"
+        if items and not entities:
+            raise ValueError("Invalid named_entities")
+        return entities
 
     def __call__(self, text):
-        names = self.ner(text)
-        prompt = ("Construct an RDF graph from the passage and named entities. Resolve pronouns. "
-                  "Return at most 30 JSON triples as an array of objects with subject, predicate, object, "
-                  "and evidence_text (an exact nonempty substring of the passage). "
-                  + json.dumps({"passage": text, "named_entities": names}))
+        entities = self.ner(text)
+        prompt = ("Build a medical knowledge graph from the passage. Resolve pronouns. Return at most 30 "
+                  "JSON triples as an array of objects with subject, predicate, object, and evidence_text "
+                  "(an exact nonempty substring of the passage). subject and object must be copied from the "
+                  "entity list. predicate must be one of these (direction in brackets): "
+                  + "; ".join(f"{k} [{v}]" for k, v in RELATIONS.items()) + ". "
+                  "Skip any fact that fits none of them. "
+                  + json.dumps({"title": self.title, "passage": text, "entities": list(entities)}))
         data = extract_json_value(self.llm.complete(prompt))
         triples = data.get("triples") if isinstance(data, dict) else data
         if not isinstance(triples, list):
             raise ValueError("Invalid triples")
+        names = {name.lower(): name for name in entities}
         seen, unique = set(), []
         for triple in triples:
-            # Drop malformed triples instead of rejecting the whole passage: greedy decoding
-            # repeats the same output on retry, so one bad triple would fail every attempt.
+            # Drop malformed or off-schema triples instead of rejecting the whole passage: greedy
+            # decoding repeats the same output on retry, so one bad triple would fail every attempt.
             if (not isinstance(triple, dict)
                     or set(triple) != {"subject", "predicate", "object", "evidence_text"}
                     or any(not isinstance(v, str) or not v.strip() for v in triple.values())):
                 continue
-            key = tuple(triple[k] for k in ("subject", "predicate", "object", "evidence_text"))
-            if key not in seen:
-                seen.add(key)
-                unique.append(triple)
-        return {"named_entities": names, "triples": unique}
+            subject = names.get(triple["subject"].strip().lower())
+            obj = names.get(triple["object"].strip().lower())
+            key = (subject, triple["predicate"], obj)
+            if triple["predicate"] not in RELATIONS or not subject or not obj or subject == obj or key in seen:
+                continue
+            seen.add(key)
+            unique.append(dict(triple, subject=subject, object=obj))
+        return {"named_entities": entities, "triples": unique}

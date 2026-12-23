@@ -1,9 +1,22 @@
-# Tr?ch xu?t knowledge graph
+# Trích xuất knowledge graph
 
-Pipeline tr?ch xu?t th?c th? v? quan h? t? summary ti?ng Anh. Ch?t l??ng ch?a ???c ki?m ch?ng; c?n ??nh gi? tr??c khi s? d?ng. `graph_nodes` l?u t?n v? lo?i, `graph_edges` l?u quan h?, b?ng ch?ng nguy?n v?n, URL v? ID t?i li?u.
+Pipeline trích xuất thực thể và quan hệ từ summary tiếng Anh. Chất lượng chưa được đo bằng bộ đáp án; cần đánh giá trước khi sử dụng. `graph_nodes` lưu tên và loại, `graph_edges` lưu quan hệ, bằng chứng nguyên văn, URL và ID tài liệu.
 
-`graph/openie.py` chuy?n th? NER, OpenIE, ? t??ng prompt v? ti?n ?ch JSON t? GFM-RAG; xem t?ng ngu?n trong [NOTICE](../NOTICE.md). Kh?ng d?ng LangChain hay eval; ph?n h?i ???c gi?i m? JSON v? ki?m tra c?u tr?c. OpenIE y?u c?u b?ng ch?ng cho t?ng triple. `graph/extract.py` t? gh?p ?? th? v? lo?i quan h? c? b?ng ch?ng kh?ng n?m trong ?o?n g?c; lo?i th?c th? hi?n m?c ??nh l? `other`. Chu?n h?a v? l?u tr? l? m? ViMed.
+`graph/openie.py` chuyển thể NER, OpenIE, ý tưởng prompt và tiện ích JSON từ GFM-RAG; xem từng nguồn trong [NOTICE](../NOTICE.md). Không dùng LangChain hay eval; phản hồi được giải mã JSON và kiểm tra cấu trúc.
 
-?p d?ng `graph/migrations/001_graph.sql` tr?n PostgreSQL tr??c khi ghi. C?u h?nh endpoint b?ng `OPENAI_BASE_URL` ho?c `OPENROUTER_BASE_URL`, kh?a b?ng `OPENAI_API_KEY` ho?c `OPENROUTER_API_KEY`, model b?ng `GRAPH_LLM_MODEL` ho?c `--model`. Kh?ng t? ??c `.env`. Ch?y `python -m graph.cli DUONG_DAN.jsonl --model TEN_MODEL --limit 3 --dry-run`; b? `--dry-run` ?? ghi PostgreSQL v?i `DATABASE_URL`. Dry run v?n g?i n?i dung ??n endpoint LLM. JSONL g?m `id`, `title`, `source_url`, `summary`.
+## Schema và quy tắc lọc
 
-Ch?y `python -m pytest tests/graph` ?? ki?m th?. Test integration c?n PostgreSQL, `TEST_DATABASE_URL` v? psycopg; test t?o v? x?a schema ri?ng.
+- Loại thực thể và quan hệ nằm trong `graph/schema.py` (`TYPES`, `RELATIONS`).
+- Thực thể phải xuất hiện nguyên văn (không phân biệt hoa thường) trong tiêu đề hoặc đoạn văn.
+- Quan hệ bị bỏ nếu predicate ngoài danh sách, chủ thể hoặc đối tượng không nằm trong danh sách thực thể, hoặc bằng chứng không nằm trong đoạn gốc.
+- Tối đa 30 triple mỗi đoạn được yêu cầu trong prompt; triple trùng bị loại.
+
+## Cách chạy
+
+Áp dụng `graph/migrations/001_graph.sql` trên PostgreSQL trước khi ghi. Cấu hình endpoint bằng `OPENAI_BASE_URL` hoặc `OPENROUTER_BASE_URL`, khóa bằng `OPENAI_API_KEY` hoặc `OPENROUTER_API_KEY`, model bằng `GRAPH_LLM_MODEL` hoặc `--model`. Không tự đọc `.env`.
+
+    python -m graph.cli DUONG_DAN.jsonl --model TEN_MODEL --limit 3 --dry-run
+
+Bỏ `--dry-run` để ghi PostgreSQL với `DATABASE_URL`. Dry run vẫn gửi nội dung đến endpoint LLM. JSONL gồm `id`, `title`, `source_url`, `summary`.
+
+Kiểm thử: `python -m pytest tests/graph`. Test integration cần PostgreSQL, `TEST_DATABASE_URL` và psycopg; test tạo và xóa schema riêng.
