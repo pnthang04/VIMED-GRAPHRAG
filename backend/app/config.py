@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     DAILY_CHAT_LIMIT: int = 100  # questions per UTC day for the whole app; 0 means no limit
     GRAPH_ENABLED: bool = True  # add knowledge graph facts to answers when the graph is loaded
     TAVILY_API_KEY: str = ""
+    LANGSMITH_API_KEY: str = ""  # set it to send a trace of every question to LangSmith
+    LANGSMITH_PROJECT: str = "vimed"
     DATABASE_URL: str = "postgresql://vimed:vimed@localhost:5432/vimed"
     HOST: str = "127.0.0.1"
     PORT: int = 8508
