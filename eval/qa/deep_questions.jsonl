@@ -1,0 +1,36 @@
+{"id": "d01", "disease": "Dengue", "question": "Sốt xuất huyết thì dấu hiệu nặng thường xuất hiện lúc nào, sau khi hết sốt bao lâu?", "answer": ["24.{1,4}48 hours", "fever"]}
+{"id": "d03", "disease": "Dengue", "question": "Sốt xuất huyết có thuốc đặc trị không?", "answer": ["no specific (medicine|treatment|medication)", "dengue"]}
+{"id": "d04", "disease": "Tuberculosis", "question": "Điều trị lao tiềm ẩn thường dùng những thuốc nào?", "answer": ["isoniazid", "rifapentine|rifampin", "latent|inactive"]}
+{"id": "d05", "disease": "Tuberculosis", "question": "Chữa bệnh lao hoạt động phải uống thuốc trong bao nhiêu tháng?", "answer": ["(4|four|6|six|9|nine)[- ,a-z0-9]{0,20}months", "active TB|TB disease|tuberculosis"]}
+{"id": "d06", "disease": "Tuberculosis", "question": "Xét nghiệm nào biết mình đã nhiễm vi khuẩn lao?", "answer": ["skin test", "blood test", "TB"]}
+{"id": "d07", "disease": "Hepatitis B", "question": "Viêm gan B mạn thì bao lâu phải kiểm tra gan một lần?", "answer": ["every 3.{1,4}6 months|every 6.{1,4}12 months|every 6 months", "liver"]}
+{"id": "d09", "disease": "Hepatitis C", "question": "Viêm gan C uống thuốc bao nhiêu tuần thì khỏi, tỷ lệ khỏi bao nhiêu?", "answer": ["8.{1,4}12 weeks", "95 ?%|cure"]}
+{"id": "d10", "disease": "Diabetes", "question": "Người tiểu đường nên giữ đường huyết trước ăn và sau ăn 2 giờ ở mức bao nhiêu?", "answer": ["80 (to|and|-|–) ?130", "180"]}
+{"id": "d11", "disease": "Diabetes", "question": "A1C bao nhiêu phần trăm là bị tiểu đường, bao nhiêu là tiền tiểu đường?", "answer": ["6\\.5 ?(%|percent)", "5\\.7"]}
+{"id": "d12", "disease": "Diabetes", "question": "Đường huyết dưới bao nhiêu là hạ đường huyết?", "answer": ["(below|less than|lower than|under) 70"]}
+{"id": "d13", "disease": "Diabetes", "question": "Đường huyết bao nhiêu thì phải thử ketone?", "answer": ["240", "ketone"]}
+{"id": "d14", "disease": "Diabetes", "question": "Nghiệm pháp đường huyết tìm tiểu đường thai kỳ làm ở tuần thai thứ mấy?", "answer": ["24.{1,9}28", "weeks"]}
+{"id": "d15", "disease": "High blood pressure", "question": "Huyết áp từ bao nhiêu trở lên thì tính là cao?", "answer": ["130", "80 mm ?Hg", "high"]}
+{"id": "d17", "disease": "Stroke", "question": "Thuốc tan cục máu đông tPA phải tiêm trong vòng mấy giờ sau khi đột quỵ?", "answer": ["tPA", "3 hours|4\\.5 hours"]}
+{"id": "d18", "disease": "Stroke", "question": "Sau cơn thiếu máu não thoáng qua thì nguy cơ đột quỵ trong 90 ngày là bao nhiêu?", "answer": ["TIA|transient", "90 days"]}
+{"id": "d19", "disease": "Heart failure", "question": "Phân suất tống máu bao nhiêu thì gọi là suy tim phân suất tống máu giảm?", "answer": ["40 ?%", "ejection fraction"]}
+{"id": "d20", "disease": "Heart attack", "question": "Xét nghiệm máu nào giúp xác định nhồi máu cơ tim?", "answer": ["troponin"]}
+{"id": "d21", "disease": "Atrial fibrillation", "question": "Rung nhĩ thì dùng thuốc gì để ngừa cục máu đông gây đột quỵ?", "answer": ["blood thinner|anticoagulant|warfarin", "stroke|clot"]}
+{"id": "d22", "disease": "Kidney disease", "question": "Mức lọc cầu thận GFR bao nhiêu thì là bệnh thận?", "answer": ["GFR", "\\b60\\b"]}
+{"id": "d23", "disease": "Kidney disease", "question": "Chỉ số albumin/creatinin niệu bao nhiêu là dấu hiệu bệnh thận?", "answer": ["30 mg/g", "albumin|UACR"]}
+{"id": "d24", "disease": "Kidney disease", "question": "Bệnh thận mạn nên tránh loại thuốc giảm đau nào?", "answer": ["NSAID", "kidney"]}
+{"id": "d25", "disease": "Asthma", "question": "Người hen dùng thuốc xịt cắt cơn và thuốc kiểm soát lâu dài khác nhau thế nào?", "answer": ["quick-relief|short-acting|rescue", "inhaled corticosteroid|long-term|control medicine"]}
+{"id": "d26", "disease": "COPD", "question": "Đo chức năng hô hấp nào để chẩn đoán COPD?", "answer": ["spirometry"]}
+{"id": "d27", "disease": "Peptic ulcer", "question": "Điều trị xong vi khuẩn HP thì bao lâu sau mới kiểm tra lại được?", "answer": ["pylori", "4 weeks|four weeks"]}
+{"id": "d28", "disease": "Gastritis", "question": "Viêm dạ dày tự miễn có thể gây thiếu vitamin nào?", "answer": ["autoimmune gastritis", "B12"]}
+{"id": "d29", "disease": "Cirrhosis", "question": "Người xơ gan nên tầm soát ung thư gan bao lâu một lần?", "answer": ["every 6 months", "liver cancer"]}
+{"id": "d30", "disease": "Gallstones", "question": "Vì sao giảm cân quá nhanh lại dễ bị sỏi mật?", "answer": ["(los|weight).{0,40}(quick|fast|rapid)|(quick|rapid|fast).{0,30}weight", "gallstones"]}
+{"id": "d31", "disease": "Hyperthyroidism", "question": "Cường giáp có những cách điều trị nào ngoài phẫu thuật?", "answer": ["radioiodine|radioactive iodine", "antithyroid|methimazole"]}
+{"id": "d32", "disease": "Thalassemia", "question": "Thalassemia thể nặng bao lâu phải truyền máu một lần?", "answer": ["every (3|2).{1,4}\\d weeks|every (3 to 4|2 to 4|3-4) weeks", "transfusion"]}
+{"id": "d33", "disease": "Thalassemia", "question": "Truyền máu nhiều bị ứ sắt thì chữa bằng cách nào?", "answer": ["chelat", "iron"]}
+{"id": "d35", "disease": "Malaria", "question": "Xét nghiệm nào là chuẩn để chẩn đoán sốt rét?", "answer": ["blood smear|microscop", "malaria"]}
+{"id": "d36", "disease": "Liver cancer", "question": "Chỉ số máu nào tăng gợi ý ung thư gan?", "answer": ["alpha-fetoprotein|\\bAFP\\b"]}
+{"id": "d37", "disease": "Cervical cancer", "question": "Phụ nữ 30 đến 65 tuổi nên làm xét nghiệm tầm soát ung thư cổ tử cung bao lâu một lần?", "answer": ["every (5|3|five|three) years", "HPV|Pap"]}
+{"id": "d38", "disease": "Pneumonia", "question": "Chụp hay xét nghiệm gì để chẩn đoán viêm phổi?", "answer": ["chest x-?ray", "pneumonia"]}
+{"id": "d39", "disease": "Whooping cough", "question": "Ho gà dùng kháng sinh lúc nào thì hiệu quả nhất?", "answer": ["antibiotic", "early|before", "pertussis|whooping"]}
+{"id": "d40", "disease": "Chickenpox", "question": "Phụ nữ mang thai chưa từng bị thủy đậu mà tiếp xúc người bệnh thì nguy cơ gì?", "answer": ["pregnan", "chickenpox|varicella", "pneumonia|birth defect|complication"]}

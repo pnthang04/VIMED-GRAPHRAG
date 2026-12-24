@@ -8,4 +8,11 @@ GFM-RAG (https://github.com/pnthang04/gfm-rag), commit `c67c76e`, giấy phép A
 - `gfmrag/graph_index_construction/openie_extraction_instructions.py` → `graph/openie.py`: ý tưởng prompt.
 - `gfmrag/graph_index_construction/utils.py` → `graph/openie.py`: xử lý JSON và cụm từ.
 
-Các tệp khác chỉnh sửa cho pipeline: `graph/extract.py`, `tests/graph/test_graph.py`, `docs/GRAPH.md`, `NOTICE.md`.
+Các tệp khác chỉnh sửa cho pipeline: `graph/extract.py`, `tests/graph/test_graph.py`, `docs/GRAPH.md`, `NOTICE.md`.
+
+# Nguồn bài viết
+
+- MedlinePlus, National Library of Medicine: phần tóm tắt chủ đề sức khỏe.
+- Trang sức khỏe của CDC, NCI, NIDDK, NHLBI, NEI, NIMH và Office on Women's Health. Mỗi trang giữ link về bài gốc; quy định sử dụng của từng nơi ghi ở `SITES` trong `scripts/crawl_gov.py`.
+
+Phần chữ do các cơ quan này viết thuộc phạm vi công cộng tại Hoa Kỳ. Dự án không lấy hình ảnh. Các cơ quan trên không kiểm tra hay bảo trợ dự án này, và nội dung gốc có miễn phí trên trang của họ.
