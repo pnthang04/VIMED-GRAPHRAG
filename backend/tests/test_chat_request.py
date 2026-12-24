@@ -46,6 +46,7 @@ def quota(monkeypatch):
     monkeypatch.setattr(workspaces, "take_chat_quota", lambda: changes.append(1))
     monkeypatch.setattr(workspaces, "return_chat_quota", lambda: changes.append(-1))
     monkeypatch.setattr(workspaces, "trace_request_duration", lambda *args: None)
+    monkeypatch.setattr(chat_agent, "trace_token_usage", lambda *args, **kwargs: None)
     return changes
 
 

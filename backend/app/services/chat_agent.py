@@ -7,7 +7,8 @@ import requests
 from app.config import CHAT_AGENT_MODEL_NAME, CHAT_MAX_TOKENS, OPENROUTER_API_KEY, OPENROUTER_BASE_URL, TEMPERATURE
 from app.database.postgres import fetch_all
 from app.services.query_router import choose_chat_route, ROUTER_PROMPT
-from app.services.rag_service import retrieve
+from app.services.langsmith import span
+from app.services.rag_service import retrieve, trace_token_usage
 from app.services.tools.tavily_search import search_medical
 from app.services.upstream import check_payload, post, upstream_error
 from app.services.workspace_service import DEFAULT_SYSTEM_PROMPT
@@ -78,8 +79,11 @@ class ChatAgentService:
         """Yield one sources event, then the answer's tokens."""
         messages, sources = self.messages(workspace_id, system_prompt, message, conversation_id, route, trace_id)
         yield {"event": "sources", "sources": sources}
-        deadline = time.monotonic() + CHAT_DEADLINE
-        with self.request(messages) as response:
+        started, usage, tokens = time.monotonic(), {}, []
+        deadline = started + CHAT_DEADLINE
+        with span("answer", "llm", {"messages": messages},
+                  {"ls_provider": "openrouter", "ls_model_name": CHAT_AGENT_MODEL_NAME}) as run, \
+                self.request(messages) as response:
             try:
                 for line in response.iter_lines():
                     if time.monotonic() > deadline:
@@ -88,10 +92,21 @@ class ChatAgentService:
                         continue
                     value = line[5:].strip()
                     if value == b"[DONE]":
+                        trace_token_usage(workspace_id, "chat", CHAT_AGENT_MODEL_NAME, usage, trace_id=trace_id,
+                                          duration_ms=round((time.monotonic() - started) * 1000))
+                        if run:
+                            run.end(outputs={"messages": [{"role": "assistant", "content": "".join(tokens)}],
+                                             "usage_metadata": {"input_tokens": usage.get("prompt_tokens", 0),
+                                                                "output_tokens": usage.get("completion_tokens", 0),
+                                                                "total_tokens": usage.get("total_tokens", 0),
+                                                                "total_cost": usage.get("cost", 0)}})
                         return
-                    choices = check_payload(json.loads(value)).get("choices")
+                    payload = check_payload(json.loads(value))
+                    usage = payload.get("usage") or usage  # sent with the last chunk
+                    choices = payload.get("choices")
                     token = choices and (choices[0].get("delta") or {}).get("content")
                     if token:
+                        tokens.append(token)
                         yield {"event": "token", "token": token}
             except (requests.RequestException, ValueError) as exc:
                 raise upstream_error(type(exc).__name__) from None

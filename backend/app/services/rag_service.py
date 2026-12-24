@@ -13,6 +13,7 @@ from app.config import (
     settings,
 )
 from app.database.postgres import connect, execute, fetch_all
+from app.services.langsmith import span
 from app.services.upstream import post_json
 
 logger = logging.getLogger("app")
@@ -245,6 +246,17 @@ def rerank(workspace_id: str, query: str, candidates: list[dict], trace_id: str 
 def retrieve(workspace_id: str, query: str, route: str = "hybrid", trace_id: str | None = None,
              graph: bool | None = None, limit: int = CONTEXT_LIMIT) -> tuple[list[dict], list[dict]]:
     """Return (passages, graph facts) for a question, using one embedding call and one rerank call."""
+    with span("retrieve", "retriever", {"query": query, "route": route}) as run:
+        passages, facts = _retrieve(workspace_id, query, route, trace_id, graph, limit)
+        if run:
+            run.end(outputs={"documents": [
+                {"type": "Document", "page_content": item["content"],
+                 "metadata": {key: item[key] for key in ("source_id", "title", "source_url", "rerank_score")}}
+                for item in passages], "facts": [f"{fact['src']} | {fact['relation']} | {fact['dst']}" for fact in facts]})
+    return passages, facts
+
+
+def _retrieve(workspace_id, query, route, trace_id, graph, limit):
     query_vector = vector_literal(embed_texts(workspace_id, [query], "search_query", trace_id)[0])
     dense, sparse, linked, facts = [], [], [], []
     if route != "knowledge":
@@ -259,4 +271,8 @@ def retrieve(workspace_id: str, query: str, route: str = "hybrid", trace_id: str
             if edges:
                 linked = _dense_chunks(workspace_id, query_vector, list({edge["source_id"] for edge in edges}))
     fused = reciprocal_rank_fusion(_best(dense), _best(sparse), linked)[:CANDIDATE_LIMIT]
-    return rerank(workspace_id, query, fused, trace_id, limit), facts
+    with span("rerank", inputs={"candidates": [item["title"] for item in fused], "from_graph": len(linked)}) as run:
+        passages = rerank(workspace_id, query, fused, trace_id, limit)
+        if run:
+            run.end(outputs={"kept": [item["title"] for item in passages]})
+    return passages, facts

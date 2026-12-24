@@ -20,6 +20,8 @@ services:
         sync: false
       - key: CHAT_AGENT_MODEL_NAME
         value: deepseek/deepseek-v4-flash
+      - key: LANGSMITH_API_KEY  # optional, may stay empty
+        sync: false
       - key: DAILY_CHAT_LIMIT
         value: "50"
       - key: OPENROUTER_API_KEY

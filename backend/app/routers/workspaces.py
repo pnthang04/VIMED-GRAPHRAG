@@ -16,7 +16,7 @@ from fastapi.responses import StreamingResponse
 from app.database.postgres import connect, execute, fetch_all, fetch_one
 from app.models.schemas import ChatRequest, ChatResponse, ConversationCreate, ConversationMessageBatchInput, ConversationTitleUpdate, FAQBatchInput, FAQInput, KnowledgeTextInput, KnowledgeTextUpdate, RecommendKeywordInput, RecommendKeywordUpdate, RetrieveRequest, WorkspaceConfigUpdate, WorkspaceCreate
 from app.services.chat_agent import ChatAgentService
-from app.services.langsmith import chat_turn_trace
+from app.services.langsmith import span
 from app.services.rag_service import embed_faq, embed_texts, retrieve, trace_request_duration, vector_literal
 from app.services.upstream import UpstreamError
 from app.services.workspace_service import DEFAULT_SYSTEM_PROMPT, UPLOAD_ROOT, create_text_knowledge, ensure_workspace, parse_faq_table, process_document, public, reindex_knowledge, save_upload
@@ -68,6 +68,12 @@ def return_chat_quota():
     if settings.DAILY_CHAT_LIMIT > 0:
         execute("UPDATE chat_daily SET questions = questions - 1 "
                 "WHERE day = (NOW() AT TIME ZONE 'UTC')::date AND questions > 0")
+
+
+def chat_span(request: ChatRequest, trace_id: str, conversation_id: str | None):
+    # session_id groups the questions of one conversation in LangSmith
+    return span("chat", inputs={"question": request.message},
+                metadata={"workspace_id": request.workspace_id, "trace_id": trace_id, "session_id": conversation_id or trace_id})
 
 
 def answer_events(request: ChatRequest, system_prompt: str, route: str, trace_id: str, conversation_id: str | None):
@@ -123,12 +129,7 @@ def chat(request: ChatRequest):
     take_chat_quota()
     route = choose_chat_route(request.message, request.route)
     conversation_id = str(request.conversation_id) if request.conversation_id else None
-    with chat_turn_trace(
-        workspace_id=request.workspace_id,
-        trace_id=trace_id,
-        conversation_id=conversation_id,
-        user_message=request.message,
-    ) as rt:
+    with chat_span(request, trace_id, conversation_id) as rt:
         events = list(answer_events(request, workspace["system_prompt"], route, trace_id, conversation_id))
         sources = events[0]["sources"]
         answer = "".join(event["token"] for event in events[1:])
@@ -149,12 +150,7 @@ async def chat_stream(request: ChatRequest):
 
     async def events():
         try:
-            with chat_turn_trace(
-                workspace_id=request.workspace_id,
-                trace_id=trace_id,
-                conversation_id=conversation_id,
-                user_message=request.message,
-            ) as rt:
+            with chat_span(request, trace_id, conversation_id) as rt:
                 yield sse("purpose", {"purpose": "Đang tìm thông tin tham khảo"})
                 workspace = await asyncio.to_thread(ensure_workspace, request.workspace_id)
                 route = choose_chat_route(request.message, request.route)

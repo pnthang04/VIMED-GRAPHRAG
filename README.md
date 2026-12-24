@@ -75,6 +75,7 @@ Compose không mở cổng PostgreSQL ra ngoài, nên `scripts/load_medline.py` 
 | `DAILY_CHAT_LIMIT` | Số câu hỏi mỗi ngày (UTC) cho cả ứng dụng, mặc định 100, `0` là không giới hạn. Render đặt 50 |
 | `GRAPH_ENABLED` | Dùng knowledge graph khi truy hồi, mặc định `true` |
 | `TAVILY_API_KEY` | Tìm kiếm web y khoa, chỉ dùng khi route là `web_search` |
+| `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT` | Gửi trace của mỗi câu hỏi lên LangSmith (tìm bài, rerank, gọi mô hình, token, chi phí). Trống là tắt, tên project mặc định `vimed` |
 | `CORS_ORIGINS` | Danh sách origin phân cách bằng dấu phẩy, mặc định rỗng, bỏ qua `*` |
 | `MAX_UPLOAD_BYTES` | Kích thước tệp tối đa, mặc định 10 MiB |
 | `UPLOAD_DIR` | Thư mục lưu tệp tải lên, mặc định `uploads` cạnh ứng dụng |
@@ -133,7 +134,7 @@ Chi tiết ở [docs/GRAPH.md](docs/GRAPH.md).
 - Chưa đọc được PDF scan (không có OCR).
 - Chưa build image hay chạy stack trên máy phát triển, chỉ chạy trong CI.
 
-**Quyền riêng tư.** Câu hỏi và đoạn tài liệu được gửi tới nhà cung cấp mô hình đã cấu hình; route `web_search` gửi câu hỏi tới Tavily. Hội thoại được lưu trong cơ sở dữ liệu. Không nhập dữ liệu bệnh nhân. Trong Compose, hai cổng chỉ mở trên máy cục bộ; muốn mở công khai phải có `APP_PASSWORD`, `API_KEY` và HTTPS.
+**Quyền riêng tư.** Câu hỏi và đoạn tài liệu được gửi tới nhà cung cấp mô hình đã cấu hình; route `web_search` gửi câu hỏi tới Tavily. Khi đặt `LANGSMITH_API_KEY`, câu hỏi, đoạn tài liệu và câu trả lời cũng được gửi tới LangSmith. Hội thoại được lưu trong cơ sở dữ liệu. Không nhập dữ liệu bệnh nhân. Trong Compose, hai cổng chỉ mở trên máy cục bộ; muốn mở công khai phải có `APP_PASSWORD`, `API_KEY` và HTTPS.
 
 ## Nguồn gốc mã
 
