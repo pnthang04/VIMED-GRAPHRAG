@@ -111,6 +111,10 @@ def ensure_schema(connection) -> None:
                     USING hnsw (embedding vector_cosine_ops);
                 CREATE INDEX IF NOT EXISTS idx_chunks_embedding ON knowledge_chunks
                     USING hnsw (embedding vector_cosine_ops);
+                CREATE TABLE IF NOT EXISTS chat_daily (
+                    day DATE PRIMARY KEY,
+                    questions INTEGER NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS ai_usage (
                     id BIGSERIAL PRIMARY KEY,
                     workspace_id TEXT,

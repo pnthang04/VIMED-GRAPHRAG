@@ -3,7 +3,7 @@ import json
 
 import requests
 
-from app.config import CHAT_AGENT_MODEL_NAME, OPENROUTER_API_KEY, OPENROUTER_BASE_URL, TEMPERATURE
+from app.config import CHAT_AGENT_MODEL_NAME, CHAT_MAX_TOKENS, OPENROUTER_API_KEY, OPENROUTER_BASE_URL, TEMPERATURE
 from app.database.postgres import fetch_all
 from app.services.query_router import choose_chat_route, ROUTER_PROMPT
 from app.services.workspace_service import DEFAULT_SYSTEM_PROMPT, retrieve_context
@@ -35,7 +35,9 @@ class ChatAgentService:
             f"{OPENROUTER_BASE_URL}/chat/completions",
             headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}"},
             json={"model": CHAT_AGENT_MODEL_NAME, "messages": messages,
-                  "temperature": TEMPERATURE, "stream": stream},
+                  "temperature": TEMPERATURE, "stream": stream,
+                  # no hidden reasoning: it is billed as output and would eat the answer's tokens
+                  "max_tokens": CHAT_MAX_TOKENS, "reasoning": {"enabled": False}},
             timeout=60, stream=stream,
         )
 

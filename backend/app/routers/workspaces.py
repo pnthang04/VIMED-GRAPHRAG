@@ -43,6 +43,25 @@ def get_conversation_row(workspace_id: str, conversation_id: str):
     return conversation
 
 
+def take_chat_quota():
+    """Count one question for today (UTC); refuse it when the daily limit is used up."""
+    limit = settings.DAILY_CHAT_LIMIT
+    if limit <= 0:
+        return
+    with connect() as connection, connection.cursor() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO chat_daily (day, questions) VALUES ((NOW() AT TIME ZONE 'UTC')::date, 1)
+            ON CONFLICT (day) DO UPDATE SET questions = chat_daily.questions + 1
+            WHERE chat_daily.questions < %s
+            RETURNING questions
+            """,
+            (limit,),
+        )
+        if cursor.fetchone() is None:
+            raise HTTPException(429, detail={"code": "daily_limit", "message": "Hôm nay đã hết lượt hỏi"})
+
+
 def save_chat_turn(workspace_id: str, conversation_id: str, user_message: str, assistant_message: str):
     if not conversation_id:
         return
@@ -73,6 +92,7 @@ def chat(request: ChatRequest):
     started = time.perf_counter()
     trace_id = str(uuid4())
     workspace = ensure_workspace(request.workspace_id)
+    take_chat_quota()
     route = choose_chat_route(request.message, request.route)
     conversation_id = str(request.conversation_id) if request.conversation_id else None
     with chat_turn_trace(
@@ -100,6 +120,7 @@ def chat(request: ChatRequest):
 
 @router.post("/chat/stream")
 async def chat_stream(request: ChatRequest):
+    await asyncio.to_thread(take_chat_quota)
     started = time.perf_counter()
     trace_id = str(uuid4())
     conversation_id = str(request.conversation_id) if request.conversation_id else None
