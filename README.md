@@ -56,11 +56,11 @@ Trang chat ở <http://127.0.0.1:8510>, Swagger ở <http://127.0.0.1:8508/docs>
 
 Graph chỉ nhỉnh hơn một hai câu trên 60, chưa đủ để kết luận là tốt hơn. Bước giúp nhiều nhất là viết lại câu hỏi thành câu tìm kiếm tiếng Anh: trước khi có bước này, GraphRAG chỉ đạt 91,7% ở dòng đầu.
 
-**Trích quan hệ.** Chấm trên 20 bài MedlinePlus chọn ngẫu nhiên:
+**Trích quan hệ.** Chấm trên 20 bài MedlinePlus chọn ngẫu nhiên. Cắt bài dài thành từng phần đã nâng recall từ 56,8% lên 71,3%:
 
 | Precision | Recall | Quan hệ trích được | Quan hệ đáp án |
 |---:|---:|---:|---:|
-| 86,0% | 56,8% | 250 | 338 |
+| 85,0% | 71,3% | 373 | 338 |
 
 Khi đọc các số này cần biết: câu hỏi và đáp án do mô hình AI soạn, **không có chuyên gia y tế kiểm tra**. Các bộ này cũng được dùng để tìm lỗi và chọn thiết kế, nên kết quả lạc quan hơn so với câu hỏi mới. Chưa có phép đo nào chấm nội dung câu trả lời.
 
@@ -93,7 +93,7 @@ flowchart LR
 
 | Bài viết | Đoạn văn | Quan hệ | Bài đã trích graph |
 |---:|---:|---:|---:|
-| 1.017 | 2.364 | 3.435 | 296 |
+| 1.017 | 2.364 | 4.603 | 296 |
 
 Bài lấy từ [tệp XML chính thức của MedlinePlus](https://medlineplus.gov/xml.html) ngày 23/12/2026, không nằm trong repo.
 
