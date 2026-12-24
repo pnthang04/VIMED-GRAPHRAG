@@ -20,10 +20,11 @@ logger = logging.getLogger("app")
 
 RRF_K = 60
 CANDIDATE_LIMIT = 20  # per search
-RERANK_LIMIT = 10  # the reranker is the most expensive call of a question, so it only reads the best candidates
+RERANK_LIMIT = 15  # the reranker is the most expensive call of a question, so it only reads the best candidates
 CONTEXT_LIMIT = 6
 GRAPH_NODES = 10  # entities nearest to the question
 GRAPH_EDGES = 50  # their facts; the articles of these facts become candidates
+GRAPH_PASSAGES = 3  # passages of those articles that the reranker reads on top of RERANK_LIMIT
 GRAPH_FACTS = 8  # facts written into the prompt
 EVIDENCE_LENGTH = 300  # characters of evidence per fact
 
@@ -218,12 +219,16 @@ def _graph_edges(workspace_id: str, query_vector: str) -> list[dict]:
     return list(unique.values())
 
 
+def _passage(document: dict) -> tuple:
+    return document["source"], document["source_id"], document["position"]
+
+
 def reciprocal_rank_fusion(*rankings: list[dict]) -> list[dict]:
     scores = defaultdict(float)
     documents = {}
     for ranking in rankings:
         for rank, document in enumerate(ranking, 1):
-            key = (document["source"], document["source_id"], document["position"])
+            key = _passage(document)
             documents[key] = document
             scores[key] += 1 / (RRF_K + rank)
     return [documents[key] for key in sorted(scores, key=scores.get, reverse=True)]
@@ -277,9 +282,13 @@ def _retrieve(workspace_id, query, search, route, trace_id, graph, limit):
             facts = edges[:GRAPH_FACTS]
             if edges:
                 linked = _dense_chunks(workspace_id, query_vector, list({edge["source_id"] for edge in edges}))
-    fused = reciprocal_rank_fusion(_best(dense), _best(sparse), linked)[:max(RERANK_LIMIT, limit)]
-    with span("rerank", inputs={"candidates": [item["title"] for item in fused], "from_graph": len(linked)}) as run:
-        passages = rerank(workspace_id, search, fused, trace_id, limit)
+    candidates = reciprocal_rank_fusion(_best(dense), _best(sparse))[:max(RERANK_LIMIT, limit)]
+    # The graph only adds passages. Fused as a third ranking, it pushed passages that held the answer out of the list.
+    found = {_passage(item) for item in candidates}
+    added = [item for item in linked if _passage(item) not in found][:GRAPH_PASSAGES]
+    candidates += added
+    with span("rerank", inputs={"candidates": [item["title"] for item in candidates], "from_graph": len(added)}) as run:
+        passages = rerank(workspace_id, search, candidates, trace_id, limit)
         if run:
             run.end(outputs={"kept": [item["title"] for item in passages]})
     return passages, facts

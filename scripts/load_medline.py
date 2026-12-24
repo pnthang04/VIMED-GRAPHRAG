@@ -143,6 +143,8 @@ def load_articles(url, articles, embed):
         conn.execute(SCHEMA.read_text(encoding="utf-8"))
         conn.execute("INSERT INTO workspaces (workspace_id, system_prompt) VALUES (%s, %s) "
                      "ON CONFLICT (workspace_id) DO NOTHING", (WORKSPACE, system_prompt()))
+    # A separate transaction: the schema's ALTER TABLE locks out the app until commit, and this read can be slow.
+    with connect(url) as conn:
         rows = conn.execute(
             """SELECT k.id, k.title, k.content, k.source_url,
                       array_agg(c.content ORDER BY c.position) FILTER (WHERE c.embedding IS NOT NULL)

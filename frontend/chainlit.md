@@ -1,6 +1,6 @@
 # ViMed
 
-ViMed trả lời câu hỏi về bệnh, triệu chứng và cách phòng ngừa bằng tiếng Việt. Câu trả lời dựa trên [MedlinePlus](https://medlineplus.gov/), trang thông tin sức khỏe của Thư viện Y khoa Quốc gia Hoa Kỳ. Số trong ngoặc vuông như [1] ứng với mục cùng số trong danh sách nguồn ở cuối câu trả lời.
+ViMed trả lời câu hỏi về bệnh, triệu chứng và cách phòng ngừa bằng tiếng Việt. Câu trả lời dựa trên [MedlinePlus](https://medlineplus.gov/), trang thông tin sức khỏe của Thư viện Y khoa Quốc gia Hoa Kỳ, và các bài chi tiết của CDC cùng các viện thuộc NIH. Số trong ngoặc vuông như [1] ứng với mục cùng số trong danh sách nguồn ở cuối câu trả lời.
 
 ## Trước khi hỏi
 

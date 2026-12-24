@@ -1,22 +1,43 @@
 # Đánh giá truy xuất: RAG thường và GraphRAG
 
-Đo xem backend có tìm đúng bài viết cho câu hỏi hay không, khi tắt và khi bật graph. Phép đo này không chấm câu trả lời của mô hình chat.
+Đo xem backend có tìm đúng bài viết và đúng dữ kiện cho câu hỏi hay không, khi tắt và khi bật graph. Phép đo này không chấm câu trả lời của mô hình chat. Mọi số dưới đây đo ngày 24/12/2026.
 
-## Kết quả
+## Tìm đúng dữ kiện
 
-Ngày 24/12/2026, kho 1.017 bài, graph phủ 296 bài. 60 câu có đáp án:
+36 câu trong `eval/qa/deep_questions.jsonl`, mỗi câu hỏi một chi tiết cụ thể. `fact@k` là tỷ lệ câu có ít nhất một trong k đoạn đầu ghi rõ đáp án; mọi mẫu trong `answer` phải khớp cùng một đoạn.
+
+| Kho và cách ghép | Chế độ | fact@1 | fact@3 | fact@6 |
+| --- | --- | ---: | ---: | ---: |
+| 1.017 bài tóm tắt | RAG | 0,333 | 0,333 | 0,361 |
+| | GraphRAG | 0,333 | 0,361 | 0,389 |
+| Thêm 666 bài đầy đủ của CDC và NIH | RAG | 0,917 | 0,972 | 0,972 |
+| | GraphRAG | 0,861 | 0,944 | 0,944 |
+| **Graph chỉ bổ sung, rerank đọc 15 đoạn (hiện tại)** | RAG | 0,944 | 1,000 | 1,000 |
+| | GraphRAG | 0,972 | 1,000 | 1,000 |
+
+- **Bài đầy đủ là thay đổi có tác dụng rõ nhất.** Bài tóm tắt thường không có ngưỡng xét nghiệm, tên thuốc hay khoảng cách giữa hai lần khám.
+- **Graph từng làm mất đáp án.** Trước đây đoạn văn từ graph là bảng xếp hạng thứ ba khi trộn, nên có thể đẩy đoạn đúng ra khỏi danh sách rerank. Nay danh sách của RAG được giữ nguyên, graph thêm tối đa 3 đoạn.
+- Câu hỏi được soạn từ chính các bài mới, và chốt trước khi nạp chúng. Số đo vì vậy cho biết kho có đủ chi tiết hay không, không phải tỷ lệ đúng với câu hỏi bất kỳ.
+- Cấu hình hiện tại được chọn sau khi xem các câu còn trượt của bộ này, nên dòng cuối lạc quan. Cần câu hỏi mới để kiểm chứng.
+
+Chạy lại: `python -m eval.qa.deep ket_qua.jsonl`, dùng cùng biến môi trường với phần Chạy đánh giá.
+
+## Tìm đúng bài
+
+60 câu có đáp án trong `eval/qa/questions.jsonl`, kho 1.017 bài tóm tắt, graph phủ 296 bài:
 
 | Luồng | Chế độ | hit@1 | hit@3 | hit@6 | mrr | all@6 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Tìm bằng câu hỏi gốc | RAG | 0,900 | 0,967 | 0,967 | 0,933 | 0,883 |
 | | GraphRAG | 0,917 | 0,967 | 0,967 | 0,942 | 0,850 |
-| **Viết lại câu hỏi (hiện tại)** | RAG | 0,967 | 0,983 | 1,000 | 0,978 | 0,917 |
+| **Viết lại câu hỏi** | RAG | 0,967 | 0,983 | 1,000 | 0,978 | 0,917 |
 | | GraphRAG | 0,983 | 1,000 | 1,000 | 0,992 | 0,950 |
-| Hiện tại, câu gõ không dấu | RAG | 0,917 | 0,950 | 0,967 | 0,937 | 0,817 |
+| Viết lại câu hỏi, câu gõ không dấu | RAG | 0,917 | 0,950 | 0,967 | 0,937 | 0,817 |
 | | GraphRAG | 0,917 | 0,967 | 0,983 | 0,942 | 0,800 |
 
 - **Viết lại câu hỏi là thay đổi có tác dụng rõ nhất.** Khi chỉ tìm bằng vector, câu gõ không dấu tăng từ 0,267 lên 0,900 hit@1. Trên 12 cặp câu hỏi nối tiếp thử riêng, hit@1 tăng từ 0,083 lên 0,833.
-- **Graph chưa chứng minh được là có ích.** Bật graph chỉ đổi thứ hạng của một câu ở luồng hiện tại, và graph mới phủ 296 trên 1.017 bài.
+- **Graph chưa chứng minh được là có ích.** Với graph 296 bài, GraphRAG hơn RAG một câu ở hit@1. Khi graph phủ đủ 1.017 bài thì kém hai câu (0,950 so với 0,983).
+- **Kho và cách ghép hiện tại:** hit@6 vẫn là 1,000 ở cả hai chế độ, bật graph không đổi hạng câu nào, all@6 là 0,767 (RAG) và 0,783 (GraphRAG). hit@1 là 0,583, nhưng không so được với bảng trên: nhãn chỉ gồm bài MedlinePlus, nên trang CDC hoặc NIH về đúng bệnh đó đứng đầu vẫn bị tính là sai. Lượt này chấm RAG và GraphRAG trên cùng một lần rerank.
 - Trước khi có bước viết lại, full-text không khớp câu nào trong 66 câu, vì câu hỏi là tiếng Việt còn bài là tiếng Anh. Full-text được giữ cho tài liệu và FAQ tiếng Việt.
 - Bộ câu hỏi này cũng được dùng để chọn thiết kế, nên số đo lạc quan hơn so với câu hỏi mới.
 - Lượt đo chạy mã backend trên máy cá nhân với cơ sở dữ liệu thật, không đi qua máy chủ Render.
@@ -62,5 +83,5 @@ Mỗi lượt lấy 6 đoạn, bằng số đoạn mô hình chat được đọ
 - Bộ câu hỏi nhỏ: ở nhóm `relation`, một câu đã là 5 điểm phần trăm. Chênh lệch vài câu chưa đủ để kết luận.
 - Câu hỏi do AI viết sau khi đọc bài, nên có thể dễ hơn câu hỏi của người dùng thật.
 - Nhãn có thể thiếu bài đúng mà người gán không thấy, khi đó kết quả bị tính thấp hơn thực tế.
-- Câu có bài chưa được trích graph thì graph khó giúp được. Cần nạp graph của mọi bài trước khi so sánh.
+- Các bài đầy đủ của CDC và NIH chưa có graph, nên graph khó giúp được những câu cần đến chúng.
 - Tìm đúng bài chưa có nghĩa là câu trả lời đúng.
