@@ -33,6 +33,7 @@ jobs:
         working-directory: backend
       - run: python -m pytest tests -m integration
         working-directory: backend
+      - run: python -m pytest tests/graph -rs
   smoke:
     runs-on: ubuntu-latest
     env:

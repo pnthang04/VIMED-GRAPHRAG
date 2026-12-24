@@ -21,6 +21,16 @@ OBJECT_TYPES = {
     "affects": {"body_part"},
     "is_a": {"disease", "other"},
 }
+# type given to an object that NER missed but that appears in the passage
+IMPLIED_TYPE = {
+    "has_symptom": "symptom",
+    "has_risk_factor": "risk_factor",
+    "diagnosed_by": "test",
+    "treated_by": "treatment",
+    "has_complication": "complication",
+    "affects": "body_part",
+    "is_a": "other",
+}
 SUBJECT_TYPES = {"disease", "other"}
 
 

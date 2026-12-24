@@ -9,6 +9,7 @@ from graph.cli import main
 from graph.extract import extract
 from graph.normalize import normalize
 from graph.schema import Entity, parse_graph
+from graph.load import load_graph
 from graph.store import store_graph
 
 
@@ -113,6 +114,44 @@ def test_entity_with_missing_name_key_is_repaired():
     assert LLMOPENIEModel(FakeLLM([broken])).ner("A causes B") == {"A": "disease", "B": "symptom"}
 
 
+def test_object_missing_from_ner_needs_whole_words_in_passage():
+    from graph.openie import LLMOPENIEModel
+
+    ner = json.dumps([{"name": "A", "type": "disease"}])
+    answer = json.dumps([triple(obj="chest pain", evidence="chest pain"), triple(obj="hest", evidence="chest pain")])
+    graph = LLMOPENIEModel(FakeLLM([ner, answer]))("A causes chest pain")
+    assert graph["named_entities"] == {"A": "disease", "chest pain": "symptom"}
+    assert [t["object"] for t in graph["triples"]] == ["chest pain"]
+
+
+def test_shortened_evidence_is_rebuilt_from_the_passage():
+    from graph.extract import locate_evidence
+
+    text = "It is rare. Symptoms include: Neck pain Dizziness Fatigue"
+    assert locate_evidence("Neck pain", text) == "Neck pain"
+    for quote in ("Symptoms include: ... Dizziness", "Symptoms include: Dizziness"):
+        assert locate_evidence(quote, text) == "Symptoms include: Neck pain Dizziness"
+    assert locate_evidence("Symptoms include: fever", text) is None
+    assert locate_evidence("Dizziness ... Symptoms include:", text) is None
+    assert locate_evidence("Symptoms include: ... Fatigue", text.replace("Neck", "x" * 1000)) is None
+
+
+def test_long_article_is_split_and_merged():
+    from graph.openie import split_passage
+
+    first = "A is rare. " + "Filler sentence. " * 86 + "A causes B."
+    text = first + " What are the symptoms of A? a causes b."
+    assert split_passage("Short text. What is A? A is rare.") == ["Short text. What is A? A is rare."]
+    assert split_passage(text) == [first, "What are the symptoms of A? a causes b."]
+    assert " ".join(split_passage("Some words here. " * 300)) == "Some words here. " * 300
+
+    lower = json.dumps([{"name": "a", "type": "disease"}, {"name": "b", "type": "symptom"}])
+    second = json.dumps([triple("a", obj="b", evidence="a causes b")])
+    entities, relations = extract(FakeLLM([TYPED, json.dumps([triple()]), lower, second]), "", text)
+    assert [e.name for e in entities] == ["A", "B"]
+    assert [(r.src.name, r.dst.name, r.evidence_text) for r in relations] == [("A", "B", "A causes B")]
+
+
 def test_schema_and_normalization():
     assert normalize(Entity("  HIGH   blood pressure ", "disease")).name == "hypertension"
     with pytest.raises(ValueError):
@@ -160,6 +199,16 @@ def test_store_postgres():
                 assert cur.fetchone()[0] == 2
                 cur.execute("SELECT count(*) FROM graph_edges")
                 assert cur.fetchone()[0] == 1
+
+                record = {"id": "1", "source_url": "https://example.invalid", "status": "ok",
+                          "entities": [{"name": "Flu", "type": "disease"}, {"name": "fever", "type": "symptom"}],
+                          "relations": [{"src": "Flu", "relation": "has_symptom", "dst": "fever", "evidence_text": "fever"}]}
+                lines = [json.dumps(record), json.dumps({"id": "2", "status": "error"})]
+                for _ in range(2):  # loading again replaces the article's edges
+                    assert load_graph(conn, lines) == {"articles": 1, "relations": 1, "skipped": 1}
+                cur.execute("SELECT s.name, e.relation, d.name FROM graph_edges e "
+                            "JOIN graph_nodes s ON s.id = e.src JOIN graph_nodes d ON d.id = e.dst")
+                assert cur.fetchall() == [("flu", "has_symptom", "fever")]
             finally:
                 cur.execute("SET search_path TO public")
                 cur.execute(psycopg.sql.SQL("DROP SCHEMA {} CASCADE").format(psycopg.sql.Identifier(schema)))
