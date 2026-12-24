@@ -30,7 +30,7 @@ Route `hybrid` và `knowledge` dùng lại vector của câu tìm kiếm, không
 
 1. Tìm 10 node gần câu hỏi nhất theo `graph_nodes.embedding` (cột do `002_node_embedding.sql` thêm). Node chưa có embedding bị bỏ qua.
 2. Lấy các quan hệ nối trực tiếp với những node đó, tối đa 50. Chỉ lấy quan hệ có `doc_id` trùng `id` của một bài trong bảng `knowledge` thuộc workspace đang hỏi, nên workspace không thấy dữ liệu của nhau.
-3. Đoạn văn của các bài này thành bảng xếp hạng thứ ba khi trộn kết quả (reciprocal rank fusion), trước bước rerank.
+3. Tối đa 3 đoạn văn gần câu hỏi nhất của các bài này được thêm vào danh sách rerank, sau 15 đoạn từ vector và full-text. Graph không thay chỗ đoạn nào.
 4. Tối đa 8 quan hệ, kèm bằng chứng cắt ở 300 ký tự, được đưa vào prompt với số nguồn [n].
 
 Bài chưa có graph vẫn được tìm như bình thường. Khi chưa nạp graph hoặc thiếu cột embedding, backend bỏ qua bước này. Tắt bằng `GRAPH_ENABLED=false`. So sánh có và không có graph bằng `POST /api/v1/workspaces/{workspace_id}/retrieve` với `graph` là `true` hoặc `false`. Kết quả so sánh: [EVAL.md](EVAL.md).
@@ -51,5 +51,18 @@ Bài chưa có graph vẫn được tìm như bình thường. Khi chưa nạp g
 - Đáp án và phán quyết trong `judged.tsv` do một mô hình AI (Claude) gán, không có chuyên gia y tế kiểm tra.
 - 20 bài này cũng được dùng để tìm và sửa lỗi bộ lọc, nên số đo có thể lạc quan hơn trên bài mới.
 - So khớp tên theo từ chung nên có thể tính đúng một số cặp chỉ gần nghĩa.
+
+### Tên bệnh, so với nhãn của chuyên gia
+
+100 tóm tắt PubMed trong tập test của NCBI Disease, một bộ dữ liệu do người gán nhãn. Bộ này chưa từng được dùng để chỉnh prompt hay bộ lọc, và luật chấm được chốt trước khi có kết quả:
+
+| Cách khớp | Precision | Recall | F1 |
+|---|---|---|---|
+| Trùng tên | 0,779 | 0,434 | 0,557 |
+| Tên này chứa tên kia | 0,960 | 0,579 | 0,723 |
+
+Tên được trích phần lớn là đúng, nhưng còn bỏ sót nhiều. Tóm tắt nghiên cứu khó hơn bài viết cho người bệnh, nên số này không thay cho bảng ở trên. Cách chạy ghi trong `eval/graph/entities.py`.
+
+> Doğan RI, Leaman R, Lu Z. NCBI disease corpus: a resource for disease name recognition and concept normalization. *J Biomed Inform*. 2014;47:1–10.
 
 Kiểm thử: `python -m pytest tests/graph`. Test integration cần PostgreSQL có pgvector, `TEST_DATABASE_URL` và psycopg; test tạo và xóa schema riêng.

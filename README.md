@@ -4,7 +4,7 @@
 # ViMed-GraphRAG
 
 **Hỏi đáp y khoa bằng tiếng Việt, câu trả lời dẫn link về bài gốc.**<br>
-Tìm trong 1.017 bài của MedlinePlus bằng vector, từ khóa và knowledge graph.
+Tìm trong 1.683 bài của MedlinePlus, CDC và NIH bằng vector, từ khóa và knowledge graph.
 
 [![CI](https://github.com/pnthang04/VIMED-GRAPHRAG/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pnthang04/VIMED-GRAPHRAG/actions/workflows/ci.yml)
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-3776ab)
@@ -27,7 +27,7 @@ Tìm trong 1.017 bài của MedlinePlus bằng vector, từ khóa và knowledge 
 | **Trang chat** | Chainlit. Chữ hiện dần, mỗi ý có số nguồn, có đăng nhập và chặn dò mật khẩu. |
 | **Backend** | FastAPI. Hiểu câu hỏi nối tiếp và tiếng Việt không dấu, tìm trong nguồn tiếng Anh, chặn liều thuốc không có trong nguồn. |
 | **Knowledge graph** | Qwen3.5-35B trích quan hệ từ bài viết. Chỉ giữ quan hệ có câu bằng chứng nguyên văn. |
-| **Đánh giá** | 66 câu hỏi tiếng Việt để so RAG với GraphRAG, 338 quan hệ đáp án để chấm graph. |
+| **Đánh giá** | 102 câu hỏi tiếng Việt để so RAG với GraphRAG, 338 quan hệ đáp án để chấm graph. |
 | **Vận hành** | CI chạy cả stack trong 512 MB RAM, đóng gói image rồi Render tự cập nhật. Trace bằng LangSmith khi cần. |
 
 ## Chạy trong hai phút
@@ -45,16 +45,17 @@ Trang chat ở <http://127.0.0.1:8510>, Swagger ở <http://127.0.0.1:8508/docs>
 
 ## Kết quả
 
-**Tìm đúng bài.** 60 câu hỏi tiếng Việt, mỗi câu lấy 6 đoạn văn cho mô hình đọc:
+**Tìm đúng dữ kiện.** 36 câu hỏi tiếng Việt về một chi tiết cụ thể: ngưỡng xét nghiệm, tên thuốc, bao lâu làm một lần. Một câu chỉ tính là đạt khi một trong 6 đoạn đưa cho mô hình đọc ghi rõ đáp án:
 
-| | RAG | GraphRAG |
+| Kho bài viết | RAG | GraphRAG |
 |---|---:|---:|
-| Bài đúng đứng đầu | 96,7% | **98,3%** |
-| Bài đúng trong 6 đoạn | 100% | 100% |
-| Đủ mọi bài cần thiết trong 6 đoạn | 91,7% | **95,0%** |
-| Bài đúng đứng đầu, câu gõ không dấu | 91,7% | 91,7% |
+| 1.017 bài tóm tắt của MedlinePlus | 36,1% | 38,9% |
+| Thêm 666 bài đầy đủ của CDC và NIH | 97,2% | 94,4% |
+| Thêm bài, và graph chỉ bổ sung đoạn (hiện tại) | **100%** | **100%** |
 
-Graph chỉ nhỉnh hơn một hai câu trên 60, chưa đủ để kết luận là tốt hơn. Bước giúp nhiều nhất là viết lại câu hỏi thành câu tìm kiếm tiếng Anh: trước khi có bước này, GraphRAG chỉ đạt 91,7% ở dòng đầu.
+Câu hỏi được soạn từ chính các bài mới, và dòng cuối được chỉnh theo hai câu còn trượt của bộ này. Các số này cho thấy kho đã có đủ chi tiết, không có nghĩa là câu hỏi nào cũng tìm được.
+
+**Tìm đúng bài.** Với 60 câu hỏi chung, câu nào cũng có bài đúng trong 6 đoạn. Trên cả hai bộ, **graph chưa làm kết quả tìm kiếm tốt hơn RAG thường**. Hai bước giúp nhiều nhất là thêm bài đầy đủ và viết lại câu hỏi thành câu tìm kiếm tiếng Anh.
 
 **Trích quan hệ.** Chấm trên 20 bài MedlinePlus chọn ngẫu nhiên. Cắt bài dài thành từng phần đã nâng recall từ 56,8% lên 71,3%:
 
@@ -83,28 +84,31 @@ flowchart LR
 ```
 
 - **Viết lại câu hỏi trước khi tìm.** "Điều trị thế nào?" sau một câu về hen suyễn trở thành "asthma treatment". Nhờ vậy câu hỏi nối tiếp và câu gõ không dấu vẫn tìm đúng bài.
-- **Ba cách tìm bù cho nhau.** Vector tìm theo nghĩa, graph nối bệnh này với bệnh kia, full-text dành cho tài liệu và FAQ tiếng Việt tự tải lên.
+- **Ba cách tìm bù cho nhau.** Vector tìm theo nghĩa, graph thêm bài về các bệnh có liên quan, full-text dành cho tài liệu và FAQ tiếng Việt tự tải lên.
 - **Chỉ nói điều có trong nguồn.** Prompt yêu cầu gắn số nguồn sau mỗi ý và nói thẳng khi nguồn không có thông tin. Trang chat chỉ liệt kê những bài thật sự được trích.
 - **Không bịa liều thuốc.** Câu nào nêu liều lượng mà con số không có trong nguồn sẽ bị bỏ trước khi hiện ra.
 - **Một cơ sở dữ liệu.** Bài viết, vector, graph, hội thoại và chi phí đều nằm trong PostgreSQL, không cần thêm graph database.
-- **Chi phí có trần.** Mỗi câu tốn khoảng 0,001 USD. Có giới hạn số câu mỗi ngày và độ dài câu trả lời, ghi lại token và số tiền của từng lượt gọi.
+- **Chi phí có trần.** Mỗi câu tốn khoảng 0,0015 USD. Có giới hạn số câu mỗi ngày và độ dài câu trả lời, ghi lại token và số tiền của từng lượt gọi.
 
 ## Dữ liệu
 
 | Bài viết | Đoạn văn | Quan hệ | Bài đã trích graph |
 |---:|---:|---:|---:|
-| 1.017 | 2.364 | 4.603 | 296 |
+| 1.683 | 5.900 | 19.090 | 1.017 |
 
-Bài lấy từ [tệp XML chính thức của MedlinePlus](https://medlineplus.gov/xml.html) ngày 23/12/2026, không nằm trong repo.
+- **1.017 bài tóm tắt** từ [tệp XML chính thức của MedlinePlus](https://medlineplus.gov/xml.html) ngày 23/12/2026.
+- **666 bài đầy đủ** của CDC, các viện thuộc NIH và Office on Women's Health về 90 bệnh thường gặp, lấy ngày 24/12/2026. Phần này chưa có graph.
+
+Bài viết không nằm trong repo. Nguồn và quy định sử dụng ghi ở [NOTICE.md](NOTICE.md).
 
 > Source: MedlinePlus, National Library of Medicine. Thông tin lấy từ [MedlinePlus.gov](https://medlineplus.gov/).
 
-Phần tóm tắt chủ đề thuộc phạm vi công cộng theo [quy định sử dụng của MedlinePlus](https://medlineplus.gov/about/using/usingcontent/). Dự án không dùng bách khoa A.D.A.M., chuyên khảo thuốc hay hình ảnh có bản quyền. National Library of Medicine không kiểm tra hay bảo trợ dự án này.
+Phần tóm tắt chủ đề thuộc phạm vi công cộng theo [quy định sử dụng của MedlinePlus](https://medlineplus.gov/about/using/usingcontent/). Dự án không dùng bách khoa A.D.A.M., chuyên khảo thuốc hay hình ảnh có bản quyền. National Library of Medicine, CDC và NIH không kiểm tra hay bảo trợ dự án này.
 
 ## Giới hạn
 
 - **Câu trả lời có thể sai dù có dẫn nguồn.** Cần đọc lại bài gốc.
-- Graph mới phủ 296 trên 1.017 bài, và còn bỏ sót nhiều quan hệ.
+- Graph mới trích từ 1.017 bài tóm tắt, chưa có các bài đầy đủ, và còn bỏ sót nhiều quan hệ.
 - Trang chat dùng một tài khoản chung, chưa phân quyền từng người.
 - Máy chủ miễn phí tự ngủ khi không ai dùng, câu hỏi đầu tiên có thể phải chờ khoảng một phút.
 - Câu hỏi được gửi tới nhà cung cấp mô hình, và tới LangSmith nếu bật. Hội thoại được lưu trong cơ sở dữ liệu.
@@ -125,7 +129,7 @@ CI chạy thêm test tích hợp với PostgreSQL thật và smoke test cả sta
 | [`frontend/`](frontend) | Trang chat |
 | [`graph/`](graph) | Trích, lọc và nạp knowledge graph |
 | [`eval/`](eval) | Bộ câu hỏi, đáp án và script chấm điểm |
-| [`scripts/`](scripts) | Thu thập và nạp MedlinePlus, chạy GPU trên Kaggle |
+| [`scripts/`](scripts) | Thu thập và nạp bài viết, chạy GPU trên Kaggle |
 | [`docs/`](docs) | Triển khai, cấu hình, API, graph, đánh giá |
 | [`research/`](research) | Mã nghiên cứu giai đoạn cũ, không nằm trong ứng dụng |
 

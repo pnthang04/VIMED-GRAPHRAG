@@ -4,7 +4,7 @@
 # ViMed-GraphRAG
 
 **Medical Q&A in Vietnamese, with links back to the source articles.**<br>
-Searches 1,017 MedlinePlus topics by vector, keyword and knowledge graph.
+Searches 1,683 MedlinePlus, CDC and NIH articles by vector, keyword and knowledge graph.
 
 [![CI](https://github.com/pnthang04/VIMED-GRAPHRAG/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pnthang04/VIMED-GRAPHRAG/actions/workflows/ci.yml)
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-3776ab)
@@ -29,7 +29,7 @@ The linked documents are in Vietnamese.
 | **Chat page** | Chainlit. Streamed answers, a source number on each point, login with brute-force protection. |
 | **Backend** | FastAPI. Understands follow-up questions and Vietnamese typed without diacritics, searches English sources, blocks medicine doses the sources do not state. |
 | **Knowledge graph** | Qwen3.5-35B extracts relations from the articles. A relation is kept only with a verbatim evidence sentence. |
-| **Evaluation** | 66 Vietnamese questions to compare RAG with GraphRAG, 338 gold relations to score the graph. |
+| **Evaluation** | 102 Vietnamese questions to compare RAG with GraphRAG, 338 gold relations to score the graph. |
 | **Operations** | CI runs the whole stack within 512 MB of RAM and publishes the images, then Render updates itself. Optional LangSmith traces. |
 
 ## Run it in two minutes
@@ -45,16 +45,17 @@ The chat page is at <http://127.0.0.1:8510> and Swagger at <http://127.0.0.1:850
 
 ## Results
 
-**Finding the right article.** 60 Vietnamese questions, 6 passages retrieved for each:
+**Finding the exact fact.** 36 Vietnamese questions about one specific detail: a test threshold, a drug, an interval. A question counts only when one of the 6 passages given to the model states the answer:
 
-| | RAG | GraphRAG |
+| Library | RAG | GraphRAG |
 |---|---:|---:|
-| Right article ranked first | 96.7% | **98.3%** |
-| Right article among the 6 passages | 100% | 100% |
-| Every needed article among the 6 passages | 91.7% | **95.0%** |
-| Right article first, typed without diacritics | 91.7% | 91.7% |
+| 1,017 MedlinePlus summaries | 36.1% | 38.9% |
+| Plus 666 full-length CDC and NIH pages | 97.2% | 94.4% |
+| Plus those pages, and the graph only adds passages (current) | **100%** | **100%** |
 
-The graph is ahead by only one or two questions out of 60, too few to call it better. The step that helped most was rewriting each question as an English search query: before it, GraphRAG reached 91.7% on the first row.
+The questions were written from the new pages, and the last row was tuned on the two questions this set still missed. The scores show that the library now holds the details, not that every question will succeed.
+
+**Finding the right article.** On 60 general questions, a right article is always among the 6 passages. On both sets **the graph has not made retrieval better than plain RAG**. The two steps that helped most were adding full-length pages and rewriting each question as an English search query.
 
 **Relation extraction.** Scored on 20 randomly chosen MedlinePlus topics. Splitting long articles raised recall from 56.8% to 71.3%:
 
@@ -81,28 +82,31 @@ flowchart LR
 ```
 
 - **The question is rewritten before the search.** "How is it treated?" after a question about asthma becomes "asthma treatment", so follow-ups and missing diacritics still find the right article.
-- **Three searches that cover for each other.** Vectors match meaning, the graph links one condition to another, full-text serves Vietnamese documents and FAQs that you upload.
+- **Three searches that cover for each other.** Vectors match meaning, the graph adds articles about related conditions, full-text serves Vietnamese documents and FAQs that you upload.
 - **Only what the sources say.** The prompt asks for a source number after each point and a plain statement when the sources have no answer. The page lists only the articles that were cited.
 - **No invented doses.** A sentence that states an amount of medicine not found in the sources is dropped before it is shown.
 - **One database.** Articles, vectors, graph, conversations and costs all live in PostgreSQL, with no separate graph database.
-- **Capped spending.** A question costs about 0.001 USD. There is a daily question limit, an answer length limit, and a record of the tokens and cost of every call.
+- **Capped spending.** A question costs about 0.0015 USD. There is a daily question limit, an answer length limit, and a record of the tokens and cost of every call.
 
 ## Data
 
 | Articles | Passages | Relations | Articles in the graph |
 |---:|---:|---:|---:|
-| 1,017 | 2,364 | 4,603 | 296 |
+| 1,683 | 5,900 | 19,090 | 1,017 |
 
-The articles come from the [official MedlinePlus XML file](https://medlineplus.gov/xml.html) of 23 December 2026 and are not in this repository.
+- **1,017 summaries** from the [official MedlinePlus XML file](https://medlineplus.gov/xml.html) of 23 December 2026.
+- **666 full-length pages** from CDC, NIH institutes and the Office on Women's Health on 90 common conditions, collected on 24 December 2026. They are not in the graph yet.
+
+The articles are not in this repository. Sources and terms of use: [NOTICE.md](NOTICE.md).
 
 > Source: MedlinePlus, National Library of Medicine. Information from [MedlinePlus.gov](https://medlineplus.gov/).
 
-The National Library of Medicine has not reviewed or endorsed this project.
+The National Library of Medicine, CDC and NIH have not reviewed or endorsed this project.
 
 ## Limits
 
 - **An answer can be wrong even when it cites a source.** Read the original article.
-- The graph covers 296 of 1,017 articles so far and still misses many relations.
+- The graph comes from the 1,017 summaries, not yet from the full-length pages, and still misses many relations.
 - The chat page has one shared account.
 - The free server sleeps when idle, so the first question can take about a minute.
 - Questions are sent to the model provider, and to LangSmith if it is enabled. Conversations are stored in the database.
