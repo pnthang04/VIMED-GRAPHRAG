@@ -103,6 +103,7 @@ def embed_texts(workspace_id: str, texts: list[str], input_type: str, trace_id: 
         "input_type": input_type,
         "dimensions": EMBEDDING_DIMENSIONS,
         "encoding_format": "float",
+        "provider": {"sort": "latency"},  # one of OpenRouter's providers often took 20-30 s for a single question
     })
     duration_ms = round((time.perf_counter() - started) * 1000)
     _trace_usage(workspace_id, f"embedding_{input_type}", EMBEDDING_MODEL_NAME, payload, trace_id, duration_ms)
