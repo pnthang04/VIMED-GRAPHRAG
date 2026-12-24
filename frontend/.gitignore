@@ -2,6 +2,8 @@
 .venv/
 __pycache__/
 *.py[cod]
-.chainlit/translations/
+# Chainlit writes its own languages here at startup; only the Vietnamese one is ours
+.chainlit/translations/*
+!.chainlit/translations/vi.json
 data/
 .step_cache/
