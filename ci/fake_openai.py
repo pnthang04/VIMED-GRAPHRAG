@@ -16,23 +16,28 @@ class Handler(BaseHTTPRequestHandler):
             result = {"results": [{"index": i, "relevance_score": 1.0}
                                   for i in range(min(body["top_n"], len(body["documents"])))]}
         elif self.path == "/v1/chat/completions":
-            if MARKER not in json.dumps(body["messages"]):
+            prompt = json.dumps(body["messages"])
+            if not body.get("stream"):  # the backend only streams answers; this is the search query
+                self.reply({"choices": [{"message": {"role": "assistant", "content": "smoke test document"}}]})
+                return
+            if MARKER not in prompt or "[1]" not in prompt:
                 self.send_error(400, "Retrieved document missing")
                 return
-            if body.get("stream"):
-                self.send_response(200)
-                self.send_header("Content-Type", "text/event-stream")
-                self.end_headers()
-                for token in ("Ví dụ minh họa: ", ANSWER.removeprefix("Ví dụ minh họa: ")):
-                    payload = {"choices": [{"delta": {"content": token}, "index": 0}]}
-                    self.wfile.write(("data: " + json.dumps(payload) + "\n\n").encode())
-                    self.wfile.flush()
-                self.wfile.write(b"data: [DONE]\n\n")
-                return
-            result = {"choices": [{"message": {"role": "assistant", "content": ANSWER}}]}
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            for token in ("Ví dụ minh họa: ", ANSWER.removeprefix("Ví dụ minh họa: ")):
+                payload = {"choices": [{"delta": {"content": token}, "index": 0}]}
+                self.wfile.write(("data: " + json.dumps(payload) + "\n\n").encode())
+                self.wfile.flush()
+            self.wfile.write(b"data: [DONE]\n\n")
+            return
         else:
             self.send_error(404)
             return
+        self.reply(result)
+
+    def reply(self, result):
         raw = json.dumps(result).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")

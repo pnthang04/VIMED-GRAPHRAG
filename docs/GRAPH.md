@@ -1,6 +1,6 @@
 # Trích xuất knowledge graph
 
-Pipeline trích xuất thực thể và quan hệ từ summary tiếng Anh. Chưa đủ tin cậy để trả lời câu hỏi y khoa cho người dùng; xem mục Đánh giá. `graph_nodes` lưu tên và loại, `graph_edges` lưu quan hệ, bằng chứng nguyên văn, URL và ID tài liệu.
+Pipeline trích xuất thực thể và quan hệ từ summary tiếng Anh. Quan hệ do mô hình trích nên có thể sai hoặc thiếu; xem mục Đánh giá. Backend chỉ dùng quan hệ làm tham khảo, luôn kèm câu bằng chứng và nguồn. `graph_nodes` lưu tên và loại, `graph_edges` lưu quan hệ, bằng chứng nguyên văn, URL và ID tài liệu.
 
 `graph/openie.py` chuyển thể NER, OpenIE, ý tưởng prompt và tiện ích JSON từ GFM-RAG; xem từng nguồn trong [NOTICE](../NOTICE.md). Không dùng LangChain hay eval; phản hồi được giải mã JSON và kiểm tra cấu trúc.
 
@@ -14,15 +14,26 @@ Pipeline trích xuất thực thể và quan hệ từ summary tiếng Anh. Chư
 
 ## Cách chạy
 
-Áp dụng `graph/migrations/001_graph.sql` trên PostgreSQL trước khi ghi. Cấu hình endpoint bằng `OPENAI_BASE_URL` hoặc `OPENROUTER_BASE_URL`, khóa bằng `OPENAI_API_KEY` hoặc `OPENROUTER_API_KEY`, model bằng `GRAPH_LLM_MODEL` hoặc `--model`. Không tự đọc `.env`.
+Khi dùng `graph.cli` để ghi, áp dụng lần lượt các file trong `graph/migrations/` trên PostgreSQL trước (cần extension pgvector). Cấu hình endpoint bằng `OPENAI_BASE_URL` hoặc `OPENROUTER_BASE_URL`, khóa bằng `OPENAI_API_KEY` hoặc `OPENROUTER_API_KEY`, model bằng `GRAPH_LLM_MODEL` hoặc `--model`. Không tự đọc `.env`.
 
     python -m graph.cli DUONG_DAN.jsonl --model TEN_MODEL --limit 3 --dry-run
 
 Bỏ `--dry-run` để ghi PostgreSQL với `DATABASE_URL`. Dry run vẫn gửi nội dung đến endpoint LLM. JSONL gồm `id`, `title`, `source_url`, `summary`.
 
-Nạp file graph đã trích sẵn (tự áp dụng migration, nạp lại một bài sẽ thay các quan hệ cũ của bài đó):
+Nạp file graph đã trích sẵn (tự áp dụng migration; nạp lại một bài sẽ thay các quan hệ cũ của bài đó và giữ embedding của node đã có):
 
     python -m graph.load graph.jsonl
+
+## Dùng graph khi trả lời
+
+Route `hybrid` và `knowledge` dùng lại vector của câu tìm kiếm, không gọi thêm mô hình (`backend/app/services/rag_service.py`):
+
+1. Tìm 10 node gần câu hỏi nhất theo `graph_nodes.embedding` (cột do `002_node_embedding.sql` thêm). Node chưa có embedding bị bỏ qua.
+2. Lấy các quan hệ nối trực tiếp với những node đó, tối đa 50. Chỉ lấy quan hệ có `doc_id` trùng `id` của một bài trong bảng `knowledge` thuộc workspace đang hỏi, nên workspace không thấy dữ liệu của nhau.
+3. Đoạn văn của các bài này thành bảng xếp hạng thứ ba khi trộn kết quả (reciprocal rank fusion), trước bước rerank.
+4. Tối đa 8 quan hệ, kèm bằng chứng cắt ở 300 ký tự, được đưa vào prompt với số nguồn [n].
+
+Bài chưa có graph vẫn được tìm như bình thường. Khi chưa nạp graph hoặc thiếu cột embedding, backend bỏ qua bước này. Tắt bằng `GRAPH_ENABLED=false`. So sánh có và không có graph bằng `POST /api/v1/workspaces/{workspace_id}/retrieve` với `graph` là `true` hoặc `false`. Kết quả so sánh: [EVAL.md](EVAL.md).
 
 ## Đánh giá
 
@@ -41,4 +52,4 @@ Nạp file graph đã trích sẵn (tự áp dụng migration, nạp lại một
 - 20 bài này cũng được dùng để tìm và sửa lỗi bộ lọc, nên số đo có thể lạc quan hơn trên bài mới.
 - So khớp tên theo từ chung nên có thể tính đúng một số cặp chỉ gần nghĩa.
 
-Kiểm thử: `python -m pytest tests/graph`. Test integration cần PostgreSQL, `TEST_DATABASE_URL` và psycopg; test tạo và xóa schema riêng.
+Kiểm thử: `python -m pytest tests/graph`. Test integration cần PostgreSQL có pgvector, `TEST_DATABASE_URL` và psycopg; test tạo và xóa schema riêng.

@@ -2,7 +2,7 @@ import logging
 import time
 from collections import defaultdict
 
-import requests
+from psycopg.errors import UndefinedColumn, UndefinedTable
 
 from app.config import (
     EMBEDDING_DIMENSIONS,
@@ -10,18 +10,22 @@ from app.config import (
     OPENROUTER_API_KEY,
     OPENROUTER_BASE_URL,
     RERANK_MODEL_NAME,
+    settings,
 )
 from app.database.postgres import connect, execute, fetch_all
+from app.services.langsmith import span
+from app.services.upstream import post_json
 
 logger = logging.getLogger("app")
 
 RRF_K = 60
-CANDIDATE_LIMIT = 20
+CANDIDATE_LIMIT = 20  # per search
+RERANK_LIMIT = 10  # the reranker is the most expensive call of a question, so it only reads the best candidates
 CONTEXT_LIMIT = 6
-
-
-def _headers() -> dict[str, str]:
-    return {"Authorization": f"Bearer {OPENROUTER_API_KEY}", "Content-Type": "application/json"}
+GRAPH_NODES = 10  # entities nearest to the question
+GRAPH_EDGES = 50  # their facts; the articles of these facts become candidates
+GRAPH_FACTS = 8  # facts written into the prompt
+EVIDENCE_LENGTH = 300  # characters of evidence per fact
 
 
 def _trace_usage(
@@ -94,21 +98,15 @@ def embed_texts(workspace_id: str, texts: list[str], input_type: str, trace_id: 
     if not texts:
         return []
     started = time.perf_counter()
-    response = requests.post(
-        f"{OPENROUTER_BASE_URL}/embeddings",
-        headers=_headers(),
-        json={
-            "model": EMBEDDING_MODEL_NAME,
-            "input": texts,
-            "input_type": input_type,
-            "dimensions": EMBEDDING_DIMENSIONS,
-            "encoding_format": "float",
-        },
-        timeout=60,
-    )
+    payload = post_json(f"{OPENROUTER_BASE_URL}/embeddings", OPENROUTER_API_KEY, {
+        "model": EMBEDDING_MODEL_NAME,
+        "input": texts,
+        "input_type": input_type,
+        "dimensions": EMBEDDING_DIMENSIONS,
+        "encoding_format": "float",
+        "provider": {"sort": "latency"},  # one of OpenRouter's providers often took 20-30 s for a single question
+    })
     duration_ms = round((time.perf_counter() - started) * 1000)
-    response.raise_for_status()
-    payload = response.json()
     _trace_usage(workspace_id, f"embedding_{input_type}", EMBEDDING_MODEL_NAME, payload, trace_id, duration_ms)
     rows = sorted(payload["data"], key=lambda item: item["index"])
     embeddings = [item["embedding"] for item in rows]
@@ -126,78 +124,49 @@ def embed_faq(workspace_id: str, question: str, answer: str) -> str:
     return vector_literal(embedding)
 
 
-def _vector_search(query: str, params: tuple) -> list[dict]:
+# Every candidate has the same columns, so passages can be fused, reranked and cited the same way.
+FAQ_COLUMNS = """'faq' AS source, id AS source_id, 0 AS position, question AS title, NULL AS source_url,
+                  'FAQ: ' || question || E'\nTrả lời: ' || answer AS content"""
+CHUNK_COLUMNS = """'knowledge' AS source, c.knowledge_id AS source_id, c.position, k.title, k.source_url, c.content"""
+CHUNK_TABLES = """knowledge_chunks c JOIN knowledge k
+                  ON k.workspace_id = c.workspace_id AND k.id = c.knowledge_id"""
+
+
+def _vector_search(query: str, params) -> list[dict]:
     with connect() as connection, connection.cursor() as cursor:
         cursor.execute("SET LOCAL hnsw.iterative_scan = strict_order")
         cursor.execute(query, params)
         return cursor.fetchall()
 
 
-def _dense_candidates(workspace_id: str, query_vector: str) -> list[dict]:
-    faqs = _vector_search(
-        """SELECT 'faq' AS source, id AS source_id, 0 AS position,
-                  'FAQ: ' || question || E'\nTrả lời: ' || answer AS content,
-                  1 - (embedding <=> %s::vector) AS score
-           FROM faqs WHERE workspace_id = %s AND embedding IS NOT NULL
-           ORDER BY embedding <=> %s::vector LIMIT %s""",
-        (query_vector, workspace_id, query_vector, CANDIDATE_LIMIT),
-    )
-    chunks = _vector_search(
-        """SELECT 'knowledge' AS source, knowledge_id AS source_id, position, content,
-                  1 - (embedding <=> %s::vector) AS score
-           FROM knowledge_chunks WHERE workspace_id = %s AND embedding IS NOT NULL
-           ORDER BY embedding <=> %s::vector LIMIT %s""",
-        (query_vector, workspace_id, query_vector, CANDIDATE_LIMIT),
-    )
-    return sorted(faqs + chunks, key=lambda item: item["score"], reverse=True)[:CANDIDATE_LIMIT]
+def _best(rows: list[dict]) -> list[dict]:
+    return sorted(rows, key=lambda item: item["score"], reverse=True)[:CANDIDATE_LIMIT]
 
 
-def _dense_faq_candidates(workspace_id: str, query_vector: str) -> list[dict]:
+def _dense_faqs(workspace_id: str, query_vector: str) -> list[dict]:
     return _vector_search(
-        """SELECT 'faq' AS source, id AS source_id, 0 AS position,
-                  'FAQ: ' || question || E'\nTrả lời: ' || answer AS content,
-                  1 - (embedding <=> %s::vector) AS score
-           FROM faqs WHERE workspace_id = %s AND embedding IS NOT NULL
-           ORDER BY embedding <=> %s::vector LIMIT %s""",
-        (query_vector, workspace_id, query_vector, CANDIDATE_LIMIT),
+        f"""SELECT {FAQ_COLUMNS}, 1 - (embedding <=> %(vector)s::vector) AS score
+           FROM faqs WHERE workspace_id = %(workspace)s AND embedding IS NOT NULL
+           ORDER BY embedding <=> %(vector)s::vector LIMIT %(limit)s""",
+        {"vector": query_vector, "workspace": workspace_id, "limit": CANDIDATE_LIMIT},
     )
 
 
-def _dense_knowledge_candidates(workspace_id: str, query_vector: str) -> list[dict]:
+def _dense_chunks(workspace_id: str, query_vector: str, articles: list[str] | None = None) -> list[dict]:
+    """Nearest chunks, only from the given articles when there are any."""
+    only = "AND c.knowledge_id = ANY(%(articles)s)" if articles else ""
     return _vector_search(
-        """SELECT 'knowledge' AS source, knowledge_id AS source_id, position, content,
-                  1 - (embedding <=> %s::vector) AS score
-           FROM knowledge_chunks WHERE workspace_id = %s AND embedding IS NOT NULL
-           ORDER BY embedding <=> %s::vector LIMIT %s""",
-        (query_vector, workspace_id, query_vector, CANDIDATE_LIMIT),
+        f"""SELECT {CHUNK_COLUMNS}, 1 - (c.embedding <=> %(vector)s::vector) AS score
+           FROM {CHUNK_TABLES}
+           WHERE c.workspace_id = %(workspace)s AND c.embedding IS NOT NULL {only}
+           ORDER BY c.embedding <=> %(vector)s::vector LIMIT %(limit)s""",
+        {"vector": query_vector, "workspace": workspace_id, "articles": articles, "limit": CANDIDATE_LIMIT},
     )
 
 
-def _sparse_candidates(workspace_id: str, query: str) -> list[dict]:
-    faqs = fetch_all(
-        """SELECT 'faq' AS source, id AS source_id, 0 AS position,
-                  'FAQ: ' || question || E'\nTrả lời: ' || answer AS content,
-                  ts_rank_cd(to_tsvector('simple', question || ' ' || answer), plainto_tsquery('simple', %s)) AS score
-           FROM faqs
-           WHERE workspace_id = %s AND to_tsvector('simple', question || ' ' || answer) @@ plainto_tsquery('simple', %s)
-           ORDER BY score DESC LIMIT %s""",
-        (query, workspace_id, query, CANDIDATE_LIMIT),
-    )
-    chunks = fetch_all(
-        """SELECT 'knowledge' AS source, knowledge_id AS source_id, position, content,
-                  ts_rank_cd(to_tsvector('simple', content), plainto_tsquery('simple', %s)) AS score
-           FROM knowledge_chunks
-           WHERE workspace_id = %s AND to_tsvector('simple', content) @@ plainto_tsquery('simple', %s)
-           ORDER BY score DESC LIMIT %s""",
-        (query, workspace_id, query, CANDIDATE_LIMIT),
-    )
-    return sorted(faqs + chunks, key=lambda item: item["score"], reverse=True)[:CANDIDATE_LIMIT]
-
-
-def _sparse_faq_candidates(workspace_id: str, query: str) -> list[dict]:
+def _sparse_faqs(workspace_id: str, query: str) -> list[dict]:
     return fetch_all(
-        """SELECT 'faq' AS source, id AS source_id, 0 AS position,
-                  'FAQ: ' || question || E'\nTrả lời: ' || answer AS content,
+        f"""SELECT {FAQ_COLUMNS},
                   ts_rank_cd(to_tsvector('simple', question || ' ' || answer), plainto_tsquery('simple', %s)) AS score
            FROM faqs
            WHERE workspace_id = %s AND to_tsvector('simple', question || ' ' || answer) @@ plainto_tsquery('simple', %s)
@@ -206,15 +175,47 @@ def _sparse_faq_candidates(workspace_id: str, query: str) -> list[dict]:
     )
 
 
-def _sparse_knowledge_candidates(workspace_id: str, query: str) -> list[dict]:
+def _sparse_chunks(workspace_id: str, query: str) -> list[dict]:
     return fetch_all(
-        """SELECT 'knowledge' AS source, knowledge_id AS source_id, position, content,
-                  ts_rank_cd(to_tsvector('simple', content), plainto_tsquery('simple', %s)) AS score
-           FROM knowledge_chunks
-           WHERE workspace_id = %s AND to_tsvector('simple', content) @@ plainto_tsquery('simple', %s)
+        f"""SELECT {CHUNK_COLUMNS},
+                  ts_rank_cd(to_tsvector('simple', c.content), plainto_tsquery('simple', %s)) AS score
+           FROM {CHUNK_TABLES}
+           WHERE c.workspace_id = %s AND to_tsvector('simple', c.content) @@ plainto_tsquery('simple', %s)
            ORDER BY score DESC LIMIT %s""",
         (query, workspace_id, query, CANDIDATE_LIMIT),
     )
+
+
+def _graph_edges(workspace_id: str, query_vector: str) -> list[dict]:
+    """Facts one hop from the entities nearest to the question, best first.
+
+    The graph has no workspace column. A fact is visible only in a workspace that holds the article
+    it was extracted from. Returns nothing when the graph was never loaded.
+    """
+    try:
+        rows = _vector_search(
+            """WITH nodes AS MATERIALIZED (
+                   SELECT id FROM graph_nodes WHERE embedding IS NOT NULL
+                   ORDER BY embedding <=> %(vector)s::vector LIMIT %(nodes)s
+               )
+               SELECT s.name AS src, e.relation, d.name AS dst, left(e.evidence_text, %(evidence)s) AS evidence,
+                      'knowledge' AS source, k.id AS source_id, k.title, k.source_url
+               FROM graph_edges e
+               JOIN knowledge k ON k.workspace_id = %(workspace)s AND k.id = e.doc_id
+               JOIN graph_nodes s ON s.id = e.src
+               JOIN graph_nodes d ON d.id = e.dst
+               WHERE e.src IN (SELECT id FROM nodes) OR e.dst IN (SELECT id FROM nodes)
+               ORDER BY (s.embedding <=> %(vector)s::vector) + (d.embedding <=> %(vector)s::vector), e.id
+               LIMIT %(edges)s""",
+            {"vector": query_vector, "workspace": workspace_id, "nodes": GRAPH_NODES,
+             "evidence": EVIDENCE_LENGTH, "edges": GRAPH_EDGES},
+        )
+    except (UndefinedTable, UndefinedColumn):
+        return []
+    unique = {}  # several articles can state the same fact
+    for row in rows:
+        unique.setdefault((row["src"], row["relation"], row["dst"]), row)
+    return list(unique.values())
 
 
 def reciprocal_rank_fusion(*rankings: list[dict]) -> list[dict]:
@@ -228,50 +229,57 @@ def reciprocal_rank_fusion(*rankings: list[dict]) -> list[dict]:
     return [documents[key] for key in sorted(scores, key=scores.get, reverse=True)]
 
 
-def rerank(workspace_id: str, query: str, candidates: list[dict], trace_id: str | None = None) -> list[dict]:
+def rerank(workspace_id: str, query: str, candidates: list[dict], trace_id: str | None = None,
+           limit: int = CONTEXT_LIMIT) -> list[dict]:
     if not candidates:
         return []
     started = time.perf_counter()
-    response = requests.post(
-        f"{OPENROUTER_BASE_URL}/rerank",
-        headers=_headers(),
-        json={
-            "model": RERANK_MODEL_NAME,
-            "query": query,
-            "documents": [item["content"] for item in candidates],
-            "top_n": min(CONTEXT_LIMIT, len(candidates)),
-        },
-        timeout=60,
-    )
+    payload = post_json(f"{OPENROUTER_BASE_URL}/rerank", OPENROUTER_API_KEY, {
+        "model": RERANK_MODEL_NAME,
+        "query": query,
+        "documents": [item["content"] for item in candidates],
+        "top_n": min(limit, len(candidates)),
+    })
     duration_ms = round((time.perf_counter() - started) * 1000)
-    response.raise_for_status()
-    payload = response.json()
     _trace_usage(workspace_id, "rerank", RERANK_MODEL_NAME, payload, trace_id, duration_ms)
     return [candidates[item["index"]] | {"rerank_score": item["relevance_score"]} for item in payload["results"]]
 
 
-def hybrid_retrieve(workspace_id: str, query: str, trace_id: str | None = None) -> list[dict]:
-    query_vector = vector_literal(embed_texts(workspace_id, [query], "search_query", trace_id)[0])
-    fused = reciprocal_rank_fusion(
-        _dense_candidates(workspace_id, query_vector),
-        _sparse_candidates(workspace_id, query),
-    )[:CANDIDATE_LIMIT]
-    return rerank(workspace_id, query, fused, trace_id)
+def retrieve(workspace_id: str, query: str, route: str = "hybrid", trace_id: str | None = None,
+             graph: bool | None = None, limit: int = CONTEXT_LIMIT,
+             search: str | None = None) -> tuple[list[dict], list[dict]]:
+    """Return (passages, graph facts) for a question, using one embedding call and one rerank call.
+
+    search is the question rewritten for the articles. The full-text search keeps the original words, which match
+    Vietnamese documents and FAQs.
+    """
+    with span("retrieve", "retriever", {"query": query, "search": search, "route": route}) as run:
+        passages, facts = _retrieve(workspace_id, query, search or query, route, trace_id, graph, limit)
+        if run:
+            run.end(outputs={"documents": [
+                {"type": "Document", "page_content": item["content"],
+                 "metadata": {key: item[key] for key in ("source_id", "title", "source_url", "rerank_score")}}
+                for item in passages], "facts": [f"{fact['src']} | {fact['relation']} | {fact['dst']}" for fact in facts]})
+    return passages, facts
 
 
-def faq_retrieve(workspace_id: str, query: str, trace_id: str | None = None) -> list[dict]:
-    query_vector = vector_literal(embed_texts(workspace_id, [query], "search_query", trace_id)[0])
-    fused = reciprocal_rank_fusion(
-        _dense_faq_candidates(workspace_id, query_vector),
-        _sparse_faq_candidates(workspace_id, query),
-    )[:CANDIDATE_LIMIT]
-    return rerank(workspace_id, query, fused, trace_id)
-
-
-def knowledge_retrieve(workspace_id: str, query: str, trace_id: str | None = None) -> list[dict]:
-    query_vector = vector_literal(embed_texts(workspace_id, [query], "search_query", trace_id)[0])
-    fused = reciprocal_rank_fusion(
-        _dense_knowledge_candidates(workspace_id, query_vector),
-        _sparse_knowledge_candidates(workspace_id, query),
-    )[:CANDIDATE_LIMIT]
-    return rerank(workspace_id, query, fused, trace_id)
+def _retrieve(workspace_id, query, search, route, trace_id, graph, limit):
+    query_vector = vector_literal(embed_texts(workspace_id, [search], "search_query", trace_id)[0])
+    dense, sparse, linked, facts = [], [], [], []
+    if route != "knowledge":
+        dense += _dense_faqs(workspace_id, query_vector)
+        sparse += _sparse_faqs(workspace_id, query)
+    if route != "faq":
+        dense += _dense_chunks(workspace_id, query_vector)
+        sparse += _sparse_chunks(workspace_id, query)
+        if settings.GRAPH_ENABLED if graph is None else graph:
+            edges = _graph_edges(workspace_id, query_vector)
+            facts = edges[:GRAPH_FACTS]
+            if edges:
+                linked = _dense_chunks(workspace_id, query_vector, list({edge["source_id"] for edge in edges}))
+    fused = reciprocal_rank_fusion(_best(dense), _best(sparse), linked)[:max(RERANK_LIMIT, limit)]
+    with span("rerank", inputs={"candidates": [item["title"] for item in fused], "from_graph": len(linked)}) as run:
+        passages = rerank(workspace_id, search, fused, trace_id, limit)
+        if run:
+            run.end(outputs={"kept": [item["title"] for item in passages]})
+    return passages, facts

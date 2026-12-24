@@ -10,6 +10,7 @@
 chroma_amg
 chroma_amg_db
 _source
+backend/tests
 research
 notebooks
 

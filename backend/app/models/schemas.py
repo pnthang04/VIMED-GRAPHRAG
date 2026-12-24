@@ -14,10 +14,22 @@ class ChatRequest(BaseModel):
     route: Optional[Literal["auto", "chat", "faq", "knowledge", "web_search", "hybrid"]] = "auto"
 
 
+class Source(BaseModel):
+    title: str
+    source_url: Optional[str] = None
+
+
 class ChatResponse(BaseModel):
     answer: str
+    sources: List[Source] = []  # in citation order: item 0 is [1]
     route: Optional[Literal["chat", "faq", "knowledge", "web_search", "hybrid", "react"]] = None
     conversation_id: Optional[UUID] = None
+
+
+class RetrieveRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=MESSAGE_MAX_LENGTH)
+    graph: Optional[bool] = None  # null means the GRAPH_ENABLED setting
+    limit: int = Field(default=6, ge=1, le=20)
 
 
 class ConversationCreate(BaseModel):
@@ -70,6 +82,7 @@ class KnowledgeTextInput(BaseModel):
     type: Literal["text"]
     title: str = Field(..., min_length=1)
     content: str = Field(..., min_length=1, max_length=200000)
+    source_url: Optional[str] = Field(None, max_length=2000, pattern=r"^https?://[^\s<>\"]+$")
 
 
 class KnowledgeTextUpdate(BaseModel):

@@ -1,0 +1,55 @@
+# Render Blueprint: free demo deployment. The database is on Neon (free Render databases expire after 30 days).
+# Values marked "sync: false" are typed in the Render dashboard and never stored in this repository.
+services:
+  - type: web
+    name: vimed-backend
+    runtime: docker
+    plan: free
+    region: ohio  # next to the Neon database
+    branch: main
+    autoDeployTrigger: checksPass
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    buildFilter:
+      paths: [backend/**]
+    envVars:
+      - key: PORT
+        value: "8508"
+      - key: DATABASE_URL
+        sync: false
+      - key: CHAT_AGENT_MODEL_NAME
+        value: deepseek/deepseek-v4-flash
+      - key: LANGSMITH_API_KEY  # optional, may stay empty
+        sync: false
+      - key: DAILY_CHAT_LIMIT
+        value: "50"
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: API_KEY
+        generateValue: true
+  - type: web
+    name: vimed-chat
+    runtime: docker
+    plan: free
+    region: ohio  # next to the Neon database
+    branch: main
+    autoDeployTrigger: checksPass
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    buildFilter:
+      paths: [frontend/**]
+    envVars:
+      - key: PORT
+        value: "8510"
+      - key: CHATBOT_API_URL  # public URL: free services cannot receive private network traffic
+        fromService: {type: web, name: vimed-backend, envVarKey: RENDER_EXTERNAL_URL}
+      - key: API_KEY
+        fromService: {type: web, name: vimed-backend, envVarKey: API_KEY}
+      - key: APP_USERNAME  # private: 5 wrong passwords for this name pause new logins
+        sync: false
+      - key: APP_PASSWORD
+        sync: false
+      - key: CHAINLIT_AUTH_SECRET
+        generateValue: true

@@ -5,12 +5,16 @@ services:
     volumes:
       - ./ci/fake_openai.py:/test/fake_openai.py:ro
   backend:
+    mem_limit: 512m  # same as the free server, so CI fails if the app outgrows it
+    memswap_limit: 512m
     environment:
       OPENROUTER_BASE_URL: http://fake-openai:8080/v1
       OPENROUTER_API_KEY: smoke-only
     depends_on:
       fake-openai: {condition: service_started}
   frontend:
+    mem_limit: 512m
+    memswap_limit: 512m
     environment:
       APP_PASSWORD: smoke-only
       CHAINLIT_AUTH_SECRET: smoke-only-secret-that-is-at-least-32-bytes

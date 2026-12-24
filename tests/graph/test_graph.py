@@ -1,7 +1,6 @@
 import json
 import os
 import uuid
-from pathlib import Path
 
 import pytest
 
@@ -9,7 +8,7 @@ from graph.cli import main
 from graph.extract import extract
 from graph.normalize import normalize
 from graph.schema import Entity, parse_graph
-from graph.load import load_graph
+from graph.load import MIGRATIONS, load_graph
 from graph.store import store_graph
 
 
@@ -201,8 +200,10 @@ def test_store_postgres():
         with conn.cursor() as cur:
             cur.execute(psycopg.sql.SQL("CREATE SCHEMA {} ").format(psycopg.sql.Identifier(schema)))
             try:
-                cur.execute(psycopg.sql.SQL("SET search_path TO {} ").format(psycopg.sql.Identifier(schema)))
-                cur.execute(Path("graph/migrations/001_graph.sql").read_text(encoding="utf-8"))
+                # public holds the vector type when the extension is already installed there
+                cur.execute(psycopg.sql.SQL("SET search_path TO {}, public").format(psycopg.sql.Identifier(schema)))
+                for migration in MIGRATIONS:
+                    cur.execute(migration.read_text(encoding="utf-8"))
                 entities, relations = extract(FakeLLM([ner_payload(), payload()]), "title", PASSAGE)
                 store_graph(conn, entities, relations, "https://example.invalid", "1")
                 store_graph(conn, entities, relations, "https://example.invalid", "1")
@@ -215,8 +216,11 @@ def test_store_postgres():
                           "entities": [{"name": "Flu", "type": "disease"}, {"name": "fever", "type": "symptom"}],
                           "relations": [{"src": "Flu", "relation": "has_symptom", "dst": "fever", "evidence_text": "fever"}]}
                 lines = [json.dumps(record), json.dumps({"id": "2", "status": "error"})]
-                for _ in range(2):  # loading again replaces the article's edges
+                embedding = "[1" + ",0" * 1535 + "]"
+                for _ in range(2):  # loading again replaces the article's edges and keeps node embeddings
                     assert load_graph(conn, lines) == {"articles": 1, "relations": 1, "skipped": 1}
+                    cur.execute("UPDATE graph_nodes SET embedding = %s WHERE name = 'flu' AND embedding IS NULL", (embedding,))
+                assert cur.rowcount == 0
                 cur.execute("SELECT s.name, e.relation, d.name FROM graph_edges e "
                             "JOIN graph_nodes s ON s.id = e.src JOIN graph_nodes d ON d.id = e.dst")
                 assert cur.fetchall() == [("flu", "has_symptom", "fever")]

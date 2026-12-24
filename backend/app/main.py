@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from app.config import settings
 from app.routers import workspaces
+from app.services.upstream import UpstreamError
 
 logger = logging.getLogger("vimed")
 
@@ -58,6 +59,12 @@ async def http_error_handler(request, exc):
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(request, exc):
     return JSONResponse({"error": {"message": "Dữ liệu yêu cầu không hợp lệ"}}, status_code=422)
+
+
+@app.exception_handler(UpstreamError)
+async def upstream_error_handler(request, exc):
+    # 503 rather than 502: a proxy in front of the app may replace the body of a 502
+    return JSONResponse({"error": {"code": "upstream_error", "message": str(exc)}}, status_code=503)
 
 
 @app.exception_handler(Exception)

@@ -14,10 +14,12 @@ from app.services.workspace_service import validate_upload
 from fastapi.responses import StreamingResponse
 
 from app.database.postgres import connect, execute, fetch_all, fetch_one
-from app.models.schemas import ChatRequest, ChatResponse, ConversationCreate, ConversationMessageBatchInput, ConversationTitleUpdate, FAQBatchInput, FAQInput, KnowledgeTextInput, KnowledgeTextUpdate, RecommendKeywordInput, RecommendKeywordUpdate, WorkspaceConfigUpdate, WorkspaceCreate
+from app.models.schemas import ChatRequest, ChatResponse, ConversationCreate, ConversationMessageBatchInput, ConversationTitleUpdate, FAQBatchInput, FAQInput, KnowledgeTextInput, KnowledgeTextUpdate, RecommendKeywordInput, RecommendKeywordUpdate, RetrieveRequest, WorkspaceConfigUpdate, WorkspaceCreate
 from app.services.chat_agent import ChatAgentService
-from app.services.langsmith import chat_turn_trace
-from app.services.rag_service import embed_faq, embed_texts, trace_request_duration, vector_literal
+from app.services.langsmith import span
+from app.services.query_rewrite import search_query
+from app.services.rag_service import embed_faq, embed_texts, retrieve, trace_request_duration, vector_literal
+from app.services.upstream import UpstreamError
 from app.services.workspace_service import DEFAULT_SYSTEM_PROMPT, UPLOAD_ROOT, create_text_knowledge, ensure_workspace, parse_faq_table, process_document, public, reindex_knowledge, save_upload
 
 logger = logging.getLogger("app")
@@ -41,6 +43,58 @@ def get_conversation_row(workspace_id: str, conversation_id: str):
     if not conversation:
         not_found("conversation")
     return conversation
+
+
+def take_chat_quota():
+    """Count one question for today (UTC); refuse it when the daily limit is used up."""
+    limit = settings.DAILY_CHAT_LIMIT
+    if limit <= 0:
+        return
+    with connect() as connection, connection.cursor() as cursor:
+        cursor.execute(
+            """
+            INSERT INTO chat_daily (day, questions) VALUES ((NOW() AT TIME ZONE 'UTC')::date, 1)
+            ON CONFLICT (day) DO UPDATE SET questions = chat_daily.questions + 1
+            WHERE chat_daily.questions < %s
+            RETURNING questions
+            """,
+            (limit,),
+        )
+        if cursor.fetchone() is None:
+            raise HTTPException(429, detail={"code": "daily_limit", "message": "Hôm nay đã hết lượt hỏi"})
+
+
+def return_chat_quota():
+    """Give a question back when the model never answered, so an outage does not use up the day."""
+    if settings.DAILY_CHAT_LIMIT > 0:
+        execute("UPDATE chat_daily SET questions = questions - 1 "
+                "WHERE day = (NOW() AT TIME ZONE 'UTC')::date AND questions > 0")
+
+
+def chat_span(request: ChatRequest, trace_id: str, conversation_id: str | None):
+    # session_id groups the questions of one conversation in LangSmith
+    return span("chat", inputs={"question": request.message},
+                metadata={"workspace_id": request.workspace_id, "trace_id": trace_id, "session_id": conversation_id or trace_id})
+
+
+def answer_events(request: ChatRequest, system_prompt: str, route: str, trace_id: str, conversation_id: str | None):
+    """Run one counted question: one sources event, then the answer's tokens."""
+    answered = False
+    try:
+        for event in chat_service.stream_workspace_message(
+            request.workspace_id,
+            system_prompt,
+            message=request.message,
+            trace_id=trace_id,
+            conversation_id=conversation_id,
+            route=route,
+        ):
+            answered = answered or event["event"] == "token"
+            yield event
+    except Exception:
+        if not answered:
+            return_chat_quota()
+        raise
 
 
 def save_chat_turn(workspace_id: str, conversation_id: str, user_message: str, assistant_message: str):
@@ -73,59 +127,37 @@ def chat(request: ChatRequest):
     started = time.perf_counter()
     trace_id = str(uuid4())
     workspace = ensure_workspace(request.workspace_id)
+    take_chat_quota()
     route = choose_chat_route(request.message, request.route)
     conversation_id = str(request.conversation_id) if request.conversation_id else None
-    with chat_turn_trace(
-        workspace_id=request.workspace_id,
-        trace_id=trace_id,
-        conversation_id=conversation_id,
-        user_message=request.message,
-    ) as rt:
-        answer = chat_service.process_workspace_message(
-            request.workspace_id,
-            workspace["system_prompt"],
-            "",
-            message=request.message,
-            trace_id=trace_id,
-            conversation_id=conversation_id,
-            route=route,
-        )
+    with chat_span(request, trace_id, conversation_id) as rt:
+        events = list(answer_events(request, workspace["system_prompt"], route, trace_id, conversation_id))
+        sources = events[0]["sources"]
+        answer = "".join(event["token"] for event in events[1:])
         if rt:
             rt.end(outputs={"answer": answer})
     if conversation_id:
         save_chat_turn(request.workspace_id, conversation_id, request.message, answer)
     trace_request_duration(request.workspace_id, "chat_request_total", trace_id, round((time.perf_counter() - started) * 1000))
-    return {"answer": answer, "route": route, "conversation_id": conversation_id}
+    return {"answer": answer, "sources": sources, "route": route, "conversation_id": conversation_id}
 
 
 @router.post("/chat/stream")
 async def chat_stream(request: ChatRequest):
+    await asyncio.to_thread(take_chat_quota)
     started = time.perf_counter()
     trace_id = str(uuid4())
     conversation_id = str(request.conversation_id) if request.conversation_id else None
 
     async def events():
         try:
-            with chat_turn_trace(
-                workspace_id=request.workspace_id,
-                trace_id=trace_id,
-                conversation_id=conversation_id,
-                user_message=request.message,
-            ) as rt:
+            with chat_span(request, trace_id, conversation_id) as rt:
                 yield sse("purpose", {"purpose": "Đang tìm thông tin tham khảo"})
                 workspace = await asyncio.to_thread(ensure_workspace, request.workspace_id)
                 route = choose_chat_route(request.message, request.route)
                 yield sse("route", {"route": route})
                 answer_parts = []
-                iterator = chat_service.stream_workspace_message(
-                    request.workspace_id,
-                    workspace["system_prompt"],
-                    "",
-                    message=request.message,
-                    trace_id=trace_id,
-                    conversation_id=conversation_id,
-                    route=route,
-                )
+                iterator = answer_events(request, workspace["system_prompt"], route, trace_id, conversation_id)
                 while True:
                     agent_event = await asyncio.to_thread(next, iterator, None)
                     if agent_event is None:
@@ -141,16 +173,33 @@ async def chat_stream(request: ChatRequest):
                     rt.end(outputs={"answer": full_answer})
                 if conversation_id and full_answer:
                     await asyncio.to_thread(save_chat_turn, request.workspace_id, conversation_id, request.message, full_answer)
-                trace_request_duration(
-                    request.workspace_id, "chat_request_total", trace_id,
+                await asyncio.to_thread(
+                    trace_request_duration, request.workspace_id, "chat_request_total", trace_id,
                     round((time.perf_counter() - started) * 1000),
                 )
                 yield sse("done", {"route": route, "conversation_id": conversation_id})
+        except UpstreamError as exc:
+            yield sse("error", {"message": str(exc)})
         except Exception as exc:
             logger.error("Chat stream lỗi (%s)", type(exc).__name__)
             yield sse("error", {"message": "Không thể hoàn tất câu trả lời"})
 
     return StreamingResponse(events(), media_type="text/event-stream")
+
+
+@router.post("/workspaces/{workspace_id}/retrieve")
+def post_retrieve(workspace_id: str, body: RetrieveRequest):
+    """What a knowledge question would find, without asking the chat model. Not counted in the daily limit."""
+    ensure_workspace(workspace_id)
+    passages, facts = retrieve(workspace_id, body.query, "knowledge", graph=body.graph, limit=body.limit,
+                               search=search_query(workspace_id, body.query))
+    return {
+        "items": [{"knowledge_id": item["source_id"], "title": item["title"], "source_url": item["source_url"],
+                   "content": item["content"], "score": item["rerank_score"]} for item in passages],
+        "facts": [{"src": fact["src"], "relation": fact["relation"], "dst": fact["dst"], "evidence": fact["evidence"],
+                   "knowledge_id": fact["source_id"], "title": fact["title"], "source_url": fact["source_url"]}
+                  for fact in facts],
+    }
 
 
 @router.post("/workspaces/{workspace_id}/conversations", status_code=201)
@@ -467,7 +516,7 @@ async def import_faqs(workspace_id: str, file: UploadFile = File(...)):
 
     texts = [f"Câu hỏi: {p['question']}\nTrả lời: {p['answer']}" for p in faq_pairs]
     try:
-        vectors = embed_texts(workspace_id, texts, "search_document")
+        vectors = await asyncio.to_thread(embed_texts, workspace_id, texts, "search_document")
     except Exception:
         raise HTTPException(500, detail={"code": "embedding_error", "message": "Không thể tạo embedding"})
 
@@ -524,7 +573,7 @@ async def post_knowledge(request: Request, workspace_id: str, background_tasks: 
             body = KnowledgeTextInput.model_validate(await request.json())
         except Exception:
             raise HTTPException(422, detail={"code": "validation_error", "message": "Dữ liệu không hợp lệ"})
-        return await asyncio.to_thread(create_text_knowledge, workspace_id, body.title, body.content)
+        return await asyncio.to_thread(create_text_knowledge, workspace_id, body.title, body.content, body.source_url)
     form = await request.form()
     upload = form.get("file")
     if form.get("type") != "document" or not form.get("title") or not isinstance(upload, StarletteUploadFile):
@@ -564,7 +613,7 @@ async def put_knowledge(request: Request, workspace_id: str, knowledge_id: str, 
         if body.title is not None:
             execute("UPDATE knowledge SET title = %s, updated_at = NOW() WHERE workspace_id = %s AND id = %s", (body.title, workspace_id, knowledge_id))
         if body.content is not None:
-            reindex_knowledge(workspace_id, knowledge_id, body.content)
+            await asyncio.to_thread(reindex_knowledge, workspace_id, knowledge_id, body.content)
         return public(fetch_one("SELECT * FROM knowledge WHERE workspace_id = %s AND id = %s", (workspace_id, knowledge_id)), "content", "file_path")
     form = await request.form()
     upload = form.get("file")
