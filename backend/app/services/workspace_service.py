@@ -16,7 +16,7 @@ from fastapi import HTTPException
 
 from app.config import settings
 from app.database.postgres import connect, execute, fetch_one
-from app.services.rag_service import embed_texts, faq_retrieve, hybrid_retrieve, knowledge_retrieve, vector_literal
+from app.services.rag_service import embed_texts, vector_literal
 
 logger = logging.getLogger("app")
 
@@ -260,12 +260,13 @@ def save_upload(workspace_id: str, knowledge_id: str, filename: str, data: bytes
     return path
 
 
-def create_text_knowledge(workspace_id: str, title: str, content: str) -> dict:
+def create_text_knowledge(workspace_id: str, title: str, content: str, source_url: str | None = None) -> dict:
     ensure_workspace(workspace_id)
     knowledge_id = str(uuid4())
     execute(
-        "INSERT INTO knowledge (id, workspace_id, type, title, content, status) VALUES (%s, %s, 'text', %s, %s, 'processing')",
-        (knowledge_id, workspace_id, title, content),
+        "INSERT INTO knowledge (id, workspace_id, type, title, content, source_url, status) "
+        "VALUES (%s, %s, 'text', %s, %s, %s, 'processing')",
+        (knowledge_id, workspace_id, title, content, source_url),
     )
     try:
         reindex_knowledge(workspace_id, knowledge_id, content)
@@ -275,20 +276,3 @@ def create_text_knowledge(workspace_id: str, title: str, content: str) -> dict:
             ("Không thể xử lý tài liệu", workspace_id, knowledge_id),
         )
     return public(fetch_one("SELECT * FROM knowledge WHERE workspace_id = %s AND id = %s", (workspace_id, knowledge_id)))
-
-
-def retrieve_context(
-    workspace_id: str,
-    query: str,
-    limit: int = 6,
-    trace_id: str | None = None,
-    route: str = "hybrid",
-) -> str:
-    retrieve = {
-        "faq": faq_retrieve,
-        "knowledge": knowledge_retrieve,
-        "hybrid": hybrid_retrieve,
-        "chat": lambda *_args, **_kwargs: [],
-        "web_search": lambda *_args, **_kwargs: [],
-    }.get(route, hybrid_retrieve)
-    return "\n\n---\n\n".join(item["content"] for item in retrieve(workspace_id, query, trace_id=trace_id)[:limit])
