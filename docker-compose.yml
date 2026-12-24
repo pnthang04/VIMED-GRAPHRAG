@@ -12,6 +12,7 @@ services:
       retries: 20
     volumes: [pgdata:/var/lib/postgresql/data]
   backend:
+    image: ghcr.io/pnthang04/vimed-graphrag-backend:${IMAGE_TAG:-latest}
     build: {context: ., dockerfile: backend/Dockerfile}
     environment:
       DATABASE_URL: postgresql://vimed:${DB_PASSWORD}@postgres:5432/vimed
@@ -35,6 +36,7 @@ services:
       retries: 20
     volumes: [uploads:/app/uploads]
   frontend:
+    image: ghcr.io/pnthang04/vimed-graphrag-frontend:${IMAGE_TAG:-latest}
     build: {context: ., dockerfile: frontend/Dockerfile}
     environment:
       CHATBOT_API_URL: http://backend:8508

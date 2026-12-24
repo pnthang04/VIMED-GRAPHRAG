@@ -52,10 +52,18 @@ Router còn cung cấp API FAQ (`/api/v1/workspaces/{workspace_id}/faqs`), cấu
 
 ## Kiểm thử
 
-Workflow [CI](.github/workflows/ci.yml) chạy trên push mọi nhánh và pull request, gồm hai job trên Ubuntu:
+Workflow [CI](.github/workflows/ci.yml) chạy trên push mọi nhánh và pull request, gồm các job trên Ubuntu. Push mới trên một nhánh sẽ hủy lần chạy cũ của nhánh đó, trừ main:
 
-- `backend` cài phụ thuộc backend trên Python 3.11, chạy Ruff cho `backend`, `frontend`, `ci`, chạy pytest offline kiểm tra bảo vệ API, CORS và upload, rồi chạy integration với PostgreSQL 16/pgvector 0.8.1 để kiểm tra nạp văn bản, truy xuất vector và cách ly dữ liệu giữa workspace.
-- `smoke` build hai image Dockerfile, khởi động stack với `compose.smoke.yml`, chạy `ci/smoke.py` và dọn stack cùng volume. Script kiểm tra từ chối request thiếu API key, tạo workspace, upload TXT tự tạo, chờ `ready`, truy xuất tài liệu, chat thường, các token SSE và HTTP trang chủ Chainlit. `ci/fake_openai.py` mô phỏng embedding, rerank và chat, kiểm tra dấu nhận biết của tài liệu trong ngữ cảnh. Smoke sử dụng dữ liệu giả lập và khóa dành riêng cho CI.
+- `backend` cài phụ thuộc backend trên Python 3.11, chạy Ruff cho `backend`, `frontend`, `ci`, chạy pytest offline kiểm tra bảo vệ API, CORS và upload, rồi chạy integration với PostgreSQL 16/pgvector 0.8.1 để kiểm tra nạp văn bản, truy xuất vector và cách ly dữ liệu giữa workspace. Job này cũng chạy `tests/graph` với PostgreSQL.
+- `smoke` build hai image Dockerfile (có cache), khởi động stack với `compose.smoke.yml` và chạy `ci/smoke.py`. Script kiểm tra từ chối request thiếu API key, tạo workspace, upload TXT tự tạo, chờ `ready`, truy xuất tài liệu, chat thường, các token SSE và HTTP trang chủ Chainlit. `ci/fake_openai.py` mô phỏng embedding, rerank và chat, kiểm tra dấu nhận biết của tài liệu trong ngữ cảnh. Smoke sử dụng dữ liệu giả lập và khóa dành riêng cho CI.
+- `publish` chỉ chạy trên main sau khi hai job trên thành công: đẩy image backend và frontend lên GHCR với tag `latest` và mã commit.
+
+Chưa có bước tự triển khai lên máy chủ. Trên máy có Docker, cập nhật bằng image đã đóng gói thay vì build:
+
+    docker compose pull
+    docker compose up -d --no-build
+
+Đặt `IMAGE_TAG=<mã commit>` để chạy hoặc quay lại một bản cụ thể. Nếu package trên GHCR ở chế độ riêng tư thì cần `docker login ghcr.io` trước.
 
 Kiểm tra HTTP frontend chưa bao gồm thao tác hội thoại trên trình duyệt. CI hiện chưa đánh giá độ chính xác y khoa hoặc chạy với nhà cung cấp mô hình thật.
 
@@ -64,9 +72,9 @@ Trên môi trường đã có thư viện, chạy `python -m pytest tests -m "no
 ## Hiện trạng và hạn chế
 
 - Chưa xác nhận chất lượng câu trả lời y khoa, độ chính xác nguồn hoặc đánh giá lâm sàng. Dữ liệu smoke là ví dụ minh họa kỹ thuật.
-- GraphRAG, trích thực thể, kiểm chứng, huấn luyện và đánh giá ở đợt sau. Mã nghiên cứu lưu tại [research/](research/README.md), chưa chạy được độc lập.
+- Đã có trích xuất và nạp knowledge graph ([docs/GRAPH.md](docs/GRAPH.md)) nhưng backend chưa dùng graph để trả lời. Kiểm chứng, huấn luyện và đánh giá câu trả lời ở đợt sau. Mã nghiên cứu lưu tại [research/](research/README.md), chưa chạy được độc lập.
 - Chưa có OCR cho PDF scan, phân quyền từng người dùng, hay kiểm chứng nguồn tự động. Workspace tách dữ liệu truy xuất nhưng một API key có quyền toàn bộ workspace.
-- Docker build, test tích hợp và smoke chưa được chạy trên máy hiện tại. Kết quả smoke sau khi sửa cấu hình build còn chờ CI xác nhận.
+- Docker build, test tích hợp và smoke chỉ chạy trong CI, chưa chạy trên máy phát triển.
 
 ## Nguồn gốc mã
 
