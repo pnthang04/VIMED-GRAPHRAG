@@ -55,16 +55,18 @@ Chuẩn bị hai tệp, cả hai không có sẵn trong repo:
 - Tệp bài viết: phần summary của 1.017 chủ đề sức khỏe tiếng Anh, lấy từ [tệp XML chính thức của MedlinePlus](https://medlineplus.gov/xml.html) ngày 23/12/2026.
 - Tệp graph: thực thể và quan hệ trích từ các bài đó, hiện mới có 296 bài, xem [GRAPH.md](GRAPH.md).
 
-Định dạng từng tệp ghi ở đầu `scripts/load_medline.py`.
+Cả hai là JSONL, mỗi dòng một bài. Tệp bài viết cần `id`, `title`, `summary`, `source_url`.
 
 1. Sao chép `.env.example` thành `.env`, điền `DATABASE_URL` và `OPENROUTER_API_KEY` giống trên Render.
 2. Từ thư mục gốc của repo, chạy:
 
        python scripts/load_medline.py --articles <tệp bài viết> --graph <tệp graph>
 
+   Thêm `--dry-run` vào cuối để đếm trước khối lượng công việc mà không gọi mạng. Bị ngắt giữa chừng thì chạy lại lệnh cũ, script bỏ qua phần đã nạp.
+
 3. Vào trang chat hỏi về một bệnh có trong dữ liệu, kiểm tra câu trả lời có kèm link MedlinePlus.
 
-Bước này gọi mô hình embedding của OpenRouter nên có tốn tiền, và không bị `DAILY_CHAT_LIMIT` giới hạn. Dữ liệu nằm ở Neon nên không mất khi Render khởi động lại. Đổi `EMBEDDING_MODEL_NAME` về sau thì phải nạp lại toàn bộ.
+Bước này gọi mô hình embedding của OpenRouter nên có tốn tiền, và không bị `DAILY_CHAT_LIMIT` giới hạn. Dữ liệu nằm ở Neon nên không mất khi Render khởi động lại. Đổi `EMBEDDING_MODEL_NAME` về sau thì phải nạp lại từ một cơ sở dữ liệu trống.
 
 ## 5. Cập nhật
 
