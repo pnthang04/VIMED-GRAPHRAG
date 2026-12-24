@@ -16,12 +16,21 @@ from graph.store import store_graph
 MIGRATIONS = sorted((Path(__file__).parent / "migrations").glob("*.sql"))
 
 
-def load_graph(conn, lines):
-    """Store every usable record in one transaction; return counts."""
-    counts = {"articles": 0, "relations": 0, "skipped": 0}
+def migrate(conn):
+    """Create or update the graph tables.
+
+    ALTER TABLE locks out readers until its transaction ends, even when there is nothing to change,
+    so this must not share a transaction with the slow load.
+    """
     with conn.transaction():
         for migration in MIGRATIONS:
             conn.execute(migration.read_text(encoding="utf-8"))
+
+
+def load_graph(conn, lines):
+    """Store every usable record in one transaction; return counts. The tables must exist (see migrate)."""
+    counts = {"articles": 0, "relations": 0, "skipped": 0}
+    with conn.transaction():
         for line in lines:
             if not line.strip():
                 continue
@@ -47,6 +56,7 @@ def main(argv=None):
 
     # prepare_threshold: Neon's pooled address does not keep prepared statements
     with psycopg.connect(os.environ["DATABASE_URL"], prepare_threshold=None) as conn, open(args.data, encoding="utf-8") as lines:
+        migrate(conn)
         print(json.dumps(load_graph(conn, lines)))
 
 

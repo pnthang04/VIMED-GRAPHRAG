@@ -8,7 +8,7 @@ from graph.cli import main
 from graph.extract import extract
 from graph.normalize import normalize
 from graph.schema import Entity, parse_graph
-from graph.load import MIGRATIONS, load_graph
+from graph.load import load_graph, migrate
 from graph.store import store_graph
 
 
@@ -204,8 +204,7 @@ def test_store_postgres():
             try:
                 # public holds the vector type when the extension is already installed there
                 cur.execute(psycopg.sql.SQL("SET search_path TO {}, public").format(psycopg.sql.Identifier(schema)))
-                for migration in MIGRATIONS:
-                    cur.execute(migration.read_text(encoding="utf-8"))
+                migrate(conn)
                 entities, relations = extract(FakeLLM([ner_payload(), payload()]), "title", PASSAGE)
                 store_graph(conn, entities, relations, "https://example.invalid", "1")
                 store_graph(conn, entities, relations, "https://example.invalid", "1")
@@ -223,6 +222,14 @@ def test_store_postgres():
                     assert load_graph(conn, lines) == {"articles": 1, "relations": 1, "skipped": 1}
                     cur.execute("UPDATE graph_nodes SET embedding = %s WHERE name = 'flu' AND embedding IS NULL", (embedding,))
                 assert cur.rowcount == 0
+
+                def read_during_load():
+                    yield lines[0]
+                    with psycopg.connect(dsn) as reader:  # the app must still be able to answer
+                        reader.execute("SET lock_timeout = '2s'")
+                        reader.execute(psycopg.sql.SQL("SELECT count(*) FROM {}.graph_nodes").format(psycopg.sql.Identifier(schema)))
+                migrate(conn)  # nothing to change, but it still takes the lock
+                assert load_graph(conn, read_during_load())["articles"] == 1
                 cur.execute("SELECT s.name, e.relation, d.name FROM graph_edges e "
                             "JOIN graph_nodes s ON s.id = e.src JOIN graph_nodes d ON d.id = e.dst")
                 assert cur.fetchall() == [("flu", "has_symptom", "fever")]
