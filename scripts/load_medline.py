@@ -24,7 +24,7 @@ from dotenv import dotenv_values
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from graph.load import load_graph  # noqa: E402
+from graph.load import load_graph, migrate  # noqa: E402
 from graph.normalize import normalize  # noqa: E402
 from graph.schema import Entity  # noqa: E402
 
@@ -173,7 +173,8 @@ def load_articles(url, articles, embed):
 
 def load_nodes_and_edges(url, records, embed):
     with connect(url) as conn:
-        load_graph(conn, [])  # applies the migrations
+        migrate(conn)
+    with connect(url) as conn:
         stored = {}
         for doc, src, src_type, relation, dst, dst_type, evidence in conn.execute(
                 """SELECT e.doc_id, s.name, s.type, e.relation, d.name, d.type, e.evidence_text
