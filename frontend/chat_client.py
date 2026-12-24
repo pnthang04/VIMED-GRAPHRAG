@@ -98,10 +98,13 @@ async def ask(client, question, sources, on_token) -> bool:
     return False
 
 
-def format_sources(sources) -> str:
-    """List the sources in citation order, so item n is the [n] of the answer."""
+def format_sources(sources, text) -> str:
+    """List the sources that the answer cites. Item n of `sources` is the [n] of the answer."""
+    cited = {int(number) for number in re.findall(r"\[(\d{1,3})\]", text)}
     lines = []
     for number, source in enumerate(sources, 1):
+        if number not in cited:  # the backend sends every article the model was given
+            continue
         # One line, with every ASCII punctuation mark escaped, so a title cannot open a link, a tag or a heading
         title = " ".join((source.get("title") or "").split()) or "Không có tiêu đề"
         title = re.sub(r"([!-/:-@\[-`{-~])", r"\\\1", title)
@@ -111,5 +114,5 @@ def format_sources(sources) -> str:
 
 
 def finish_answer(text, complete, sources) -> str:
-    parts = [text, "" if complete else f"**{INCOMPLETE}**", format_sources(sources), f"_{DISCLAIMER}_"]
+    parts = [text, "" if complete else f"**{INCOMPLETE}**", format_sources(sources, text), f"_{DISCLAIMER}_"]
     return "\n\n".join(part for part in parts if part)

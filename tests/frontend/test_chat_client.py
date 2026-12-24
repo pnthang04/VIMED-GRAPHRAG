@@ -150,7 +150,7 @@ def test_sources_are_numbered_and_only_web_links_are_clickable():
         {"title": "Mã độc", "source_url": "javascript:alert(1)"},
         {"title": "Thoát link", "source_url": "https://a.vn/> [x](javascript:alert(1))"},
         {"title": " ", "source_url": "http://a.vn/b_(c)"},
-    ])
+    ], "[1][2][3][4][5]")
     assert text.splitlines() == [
         "**Nguồn tham khảo**",
         "",
@@ -160,11 +160,17 @@ def test_sources_are_numbered_and_only_web_links_are_clickable():
         "4. Thoát link",
         "5. [Không có tiêu đề](<http://a.vn/b_(c)>)",
     ]
-    assert format_sources([]) == ""
+    assert format_sources([], "[1]") == ""
+
+
+def test_only_cited_sources_are_listed_with_their_own_numbers():
+    sources = [{"title": title, "source_url": None} for title in "ABC"]
+    assert format_sources(sources, "Ý một [1][3], số lạ [9].").splitlines()[2:] == ["1. A", "3. C"]
+    assert format_sources(sources, "Nguồn hiện có không có thông tin này.") == ""
 
 
 def test_source_title_cannot_break_the_markdown():
-    text = format_sources([{"title": "x](http://evil.vn)\n\n# <b>*Hen*", "source_url": "https://a.vn"}])
+    text = format_sources([{"title": "x](http://evil.vn)\n\n# <b>*Hen*", "source_url": "https://a.vn"}], "[1]")
     assert text.splitlines()[2:] == [r"1. [x\]\(http\:\/\/evil\.vn\) \# \<b\>\*Hen\*](<https://a.vn>)"]
 
 
