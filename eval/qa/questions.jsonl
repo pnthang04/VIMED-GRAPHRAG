@@ -1,0 +1,66 @@
+{"id": "q01", "type": "single", "question": "Đau bụng dưới bên phải từ tối qua, càng lúc càng đau, buồn nôn với sốt nhẹ thì có phải đi cấp cứu không?", "expected": ["appendicitis"]}
+{"id": "q02", "type": "single", "question": "Con tôi 2 tuổi ho nghe như chó sủa, khàn tiếng, đêm nặng hơn ban ngày là bị gì?", "expected": ["croup", "throatdisorders"]}
+{"id": "q03", "type": "single", "question": "Bi sot xuat huyet thi uong ibuprofen ha sot duoc khong?", "expected": ["dengue"]}
+{"id": "q04", "type": "single", "question": "Làm sao phân biệt cúm với cảm lạnh thông thường?", "expected": ["flu", "commoncold"]}
+{"id": "q05", "type": "single", "question": "Ho hơn 3 tuần, đêm ra mồ hôi, sụt cân, có lúc khạc ra máu thì nghĩ tới bệnh gì?", "expected": ["tuberculosis"]}
+{"id": "q06", "type": "single", "question": "Vợ bị viêm gan B thì chồng dùng chung bàn chải, dao cạo có bị lây không?", "expected": ["hepatitisb"]}
+{"id": "q07", "type": "single", "question": "Đang ngồi tự nhiên méo miệng, yếu một bên tay, nói đớ thì phải làm gì ngay?", "expected": ["stroke", "ischemicstroke", "hemorrhagicstroke", "transientischemicattack"]}
+{"id": "q08", "type": "single", "question": "Đau tức giữa ngực lan ra cánh tay, vã mồ hôi lạnh, khó thở có phải nhồi máu cơ tim không?", "expected": ["heartattack", "chestpain", "coronaryarterydisease"]}
+{"id": "q09", "type": "single", "question": "Đo huyết áp ra 145/95 là cao tới mức nào rồi?", "expected": ["highbloodpressure", "howtopreventhighbloodpressure"]}
+{"id": "q10", "type": "single", "question": "Bị gút thì phải kiêng ăn những gì?", "expected": ["gout"]}
+{"id": "q11", "type": "single", "question": "Nhiễm vi khuẩn HP trong dạ dày có lây cho người nhà không, phòng thế nào?", "expected": ["helicobacterpyloriinfections"]}
+{"id": "q12", "type": "single", "question": "Loét dạ dày uống sữa có lành không, có phải tại ăn cay không?", "expected": ["pepticulcer"]}
+{"id": "q13", "type": "single", "question": "Đi khám nói bị gan nhiễm mỡ, có thuốc trị không hay phải giảm cân?", "expected": ["steatoticliverdisease"]}
+{"id": "q14", "type": "single", "question": "Bi zona than kinh thi uong thuoc trong may ngay dau moi hieu qua?", "expected": ["shingles"]}
+{"id": "q15", "type": "single", "question": "Bị chó lạ cắn thì việc đầu tiên phải làm gì, có cần chích ngừa dại không?", "expected": ["rabies", "animalbites"]}
+{"id": "q16", "type": "single", "question": "Con bị thủy đậu thì bôi gì cho đỡ ngứa, có uống aspirin hạ sốt được không?", "expected": ["chickenpox"]}
+{"id": "q17", "type": "single", "question": "Đau mắt đỏ có lây không, có cần nhỏ thuốc kháng sinh không?", "expected": ["pinkeye", "eyeinfections"]}
+{"id": "q18", "type": "single", "question": "Cả nhà ngứa dữ dội về đêm, da nổi mụn nhỏ li ti là bị gì, có phải giặt hết quần áo không?", "expected": ["scabies"]}
+{"id": "q19", "type": "single", "question": "Dạo này mệt, tăng cân, sợ lạnh, da khô, rụng tóc thì có phải tuyến giáp có vấn đề không?", "expected": ["hypothyroidism"]}
+{"id": "q20", "type": "single", "question": "Mat ngu hon mot thang roi, ngoai uong thuoc ra con cach nao khong?", "expected": ["insomnia"]}
+{"id": "q21", "type": "single", "question": "Trẻ tiêu chảy mà khóc không ra nước mắt, mắt trũng, mấy tiếng rồi không tiểu thì có nguy hiểm không?", "expected": ["dehydration", "gastroenteritis"]}
+{"id": "q22", "type": "single", "question": "Viêm phổi có phải lúc nào cũng cần uống kháng sinh không?", "expected": ["pneumonia"]}
+{"id": "q23", "type": "single", "question": "Làm ngoài nắng xong người nóng ran mà không ra mồ hôi, chóng mặt, lú lẫn thì phải làm sao?", "expected": ["heatillness"]}
+{"id": "q24", "type": "single", "question": "Be bi thieu men G6PD thi phai tranh nhung gi?", "expected": ["g6pddeficiency"]}
+{"id": "q25", "type": "single", "question": "Đi xét nghiệm HbA1c ra 6% là đã bị tiểu đường chưa?", "expected": ["a1c", "prediabetes"]}
+{"id": "q26", "type": "single", "question": "Người tiểu đường nên chăm bàn chân mỗi ngày như thế nào để khỏi bị loét?", "expected": ["diabeticfoot"]}
+{"id": "q27", "type": "single", "question": "Đốt than sưởi trong phòng kín, một lúc thấy nhức đầu, chóng mặt, buồn nôn là bị sao?", "expected": ["carbonmonoxidepoisoning"]}
+{"id": "q28", "type": "single", "question": "Be bi nhuoc thi phai che ben mat khoe, che bao lau thi mat kia moi nhin tot hon?", "expected": ["amblyopia"]}
+{"id": "q29", "type": "single", "question": "Thử que hai vạch mà đau bụng, ra máu âm đạo, đau cả vai thì phải làm sao?", "expected": ["ectopicpregnancy"]}
+{"id": "q30", "type": "single", "question": "Kẽ ngón chân ngứa, nứt da, bong vảy từ hôm đi hồ bơi về thì bôi thuốc gì?", "expected": ["athletesfoot", "tineainfections"]}
+{"id": "q31", "type": "single", "question": "Con gái đi học bị lây chí, gội thuốc rồi thì còn phải chải trứng chí trong bao lâu?", "expected": ["headlice"]}
+{"id": "q32", "type": "single", "question": "Bị trĩ thì làm gì ở nhà cho đỡ đau, khi nào mới cần đi khám?", "expected": ["hemorrhoids"]}
+{"id": "q33", "type": "single", "question": "Say xe thi nen ngoi cho nao, co nen nhin dien thoai khong?", "expected": ["motionsickness"]}
+{"id": "q34", "type": "single", "question": "Đục thủy tinh thể có cách nào hết mà không phải mổ không?", "expected": ["cataract"]}
+{"id": "q35", "type": "single", "question": "Dang uong thuoc chong dong mau, thay dau hieu nao thi phai goi bac si ngay?", "expected": ["bloodthinners"]}
+{"id": "q36", "type": "single", "question": "Bé chưa biết nói cứ kéo tai, quấy khóc, có nước chảy ra từ tai là bị gì?", "expected": ["earinfections"]}
+{"id": "q37", "type": "single", "question": "Nong rat o nguc sau khi an, tuan nao cung bi may lan thi co phai trao nguoc da day khong?", "expected": ["heartburn", "gerd"]}
+{"id": "q38", "type": "single", "question": "Uống kháng sinh được mấy hôm thì tiêu chảy liên tục, có phải do thuốc không?", "expected": ["cdiffinfections", "antibiotics"]}
+{"id": "q39", "type": "single", "question": "Sỏi thận nhỏ có tự ra được không, lúc nào thì phải tán sỏi?", "expected": ["kidneystones"]}
+{"id": "q40", "type": "single", "question": "Năm ngoái mổ bụng, giờ hay đau quặn, chướng bụng, không xì hơi được thì có thể bị gì?", "expected": ["adhesions", "intestinalobstruction"]}
+{"id": "q41", "type": "relation", "question": "Viêm gan B lâu năm không chữa có thể thành xơ gan, ung thư gan không?", "expected": ["hepatitisb", "hepatitis", "cirrhosis", "livercancer"]}
+{"id": "q42", "type": "relation", "question": "Hồi nhỏ bị thủy đậu rồi, lớn lên có bị zona không?", "expected": ["chickenpox", "shingles"]}
+{"id": "q43", "type": "relation", "question": "Vi khuẩn HP có gây loét và ung thư dạ dày không?", "expected": ["helicobacterpyloriinfections", "pepticulcer", "stomachcancer"]}
+{"id": "q44", "type": "relation", "question": "Huyết áp cao mà không uống thuốc thì có dễ bị đột quỵ không?", "expected": ["highbloodpressure", "howtopreventhighbloodpressure", "stroke", "hemorrhagicstroke"]}
+{"id": "q45", "type": "relation", "question": "Đau lưng lan xuống chân, tê bàn chân có phải do thoát vị đĩa đệm không?", "expected": ["sciatica", "herniateddisk", "spinalstenosis"]}
+{"id": "q46", "type": "relation", "question": "Run tay, tim đập nhanh, sụt cân, ngủ không được là cường giáp hay suy giáp?", "expected": ["hyperthyroidism", "hypothyroidism"]}
+{"id": "q47", "type": "relation", "question": "Bị cúm có dễ biến chứng thành viêm phổi không, ai dễ bị nặng?", "expected": ["flu", "pneumonia"]}
+{"id": "q48", "type": "relation", "question": "Vì sao người loãng xương chỉ té nhẹ cũng gãy xương, làm sao để đỡ bị té?", "expected": ["osteoporosis", "falls", "fractures", "bonedensity"]}
+{"id": "q49", "type": "relation", "question": "Bị lậu mà không chữa thì sau này có dễ bị thai ngoài tử cung không?", "expected": ["gonorrhea", "pelvicinflammatorydisease", "ectopicpregnancy"]}
+{"id": "q50", "type": "relation", "question": "Bị mụn cóc sinh dục thì có dễ bị ung thư cổ tử cung không?", "expected": ["genitalwarts", "hpv", "cervicalcancer"]}
+{"id": "q51", "type": "relation", "question": "Ù tai, chóng mặt và nghe kém một bên tai thì có thể là những bệnh nào?", "expected": ["menieresdisease", "acousticneuroma", "hearingdisordersanddeafness"]}
+{"id": "q52", "type": "relation", "question": "Đi ngoài ra máu tươi, sờ thấy cục ở hậu môn thì là trĩ hay ung thư?", "expected": ["hemorrhoids", "analcancer"]}
+{"id": "q53", "type": "relation", "question": "Hôi miệng hoài dù đánh răng kỹ, có phải do viêm lợi không, viêm lợi thì chữa sao?", "expected": ["badbreath", "gumdisease"]}
+{"id": "q54", "type": "relation", "question": "Xơ vữa động mạch có gây phình động mạch chủ hay làm hẹp mạch máu ở cổ không?", "expected": ["aorticaneurysm", "carotidarterydisease", "atherosclerosis"]}
+{"id": "q55", "type": "relation", "question": "Mang gen BRCA1 thì dễ bị những loại ung thư nào?", "expected": ["breastcancer", "ovariancancer"]}
+{"id": "q56", "type": "relation", "question": "Nhiet mieng voi mun rop o moi khac nhau cho nao, cai nao lay?", "expected": ["cankersores", "coldsores"]}
+{"id": "q57", "type": "relation", "question": "Chấy trên đầu với rận ở quần áo, loại nào truyền bệnh cho người?", "expected": ["headlice", "bodylice"]}
+{"id": "q58", "type": "relation", "question": "Nhai thuốc lá chứ không hút thì có bị ung thư miệng không?", "expected": ["smokelesstobacco", "smoking", "oralcancer"]}
+{"id": "q59", "type": "relation", "question": "Buồn tiểu gấp, đi tiểu nhiều lần là do viêm đường tiểu hay do bàng quang tăng hoạt?", "expected": ["urinarytractinfections", "overactivebladder"]}
+{"id": "q60", "type": "relation", "question": "Bị tiểu đường có dễ bị đục thủy tinh thể sớm hơn người khác không?", "expected": ["diabeticeyeproblems", "cataract"]}
+{"id": "q61", "type": "none", "question": "Bé bị tay chân miệng thì phải nghỉ học bao nhiêu ngày?", "expected": []}
+{"id": "q62", "type": "none", "question": "Viêm não Nhật Bản phải tiêm mấy mũi, mũi nhắc lại lúc nào?", "expected": []}
+{"id": "q63", "type": "none", "question": "Bi san la gan thi uong thuoc gi?", "expected": []}
+{"id": "q64", "type": "none", "question": "Lội nước lụt xong sốt cao, đau bắp chân có phải bị xoắn khuẩn vàng da không?", "expected": []}
+{"id": "q65", "type": "none", "question": "Bệnh Whitmore lây qua đường nào?", "expected": []}
+{"id": "q66", "type": "none", "question": "Khám tổng quát ở bệnh viện Chợ Rẫy hết bao nhiêu tiền?", "expected": []}
