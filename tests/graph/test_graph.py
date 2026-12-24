@@ -279,3 +279,17 @@ def test_object_type_must_match_relation_and_organisations_are_skipped():
     graph = model("A, B, National Institute of B")
     assert graph["named_entities"] == {"A": "disease", "B": "test"}
     assert graph["triples"] == [right]
+
+
+def test_entity_score_against_human_labels():
+    from eval.graph.entities import score
+
+    articles = [{"id": "1", "title": "Familial breast cancer", "summary": "Breast cancer, gout and fever.",
+                 "gold": [["Breast cancer", "SpecificDisease"], ["breast cancer", "Modifier"], ["gout", "SpecificDisease"],
+                          ["Familial breast cancer", "SpecificDisease"]]},
+                {"id": "2", "title": "Flu", "summary": "Flu.", "gold": [["flu", "SpecificDisease"]]}]
+    names = [("breast cancer", "disease"), ("gout", "risk_factor"), ("fever", "disease"), ("invented", "disease")]
+    answers = {"1#0": json.dumps([{"name": n, "type": t} for n, t in names]), "2#0": "not JSON"}
+    assert score(articles, answers) == {
+        "articles": 2, "gold": 4, "predicted": 2, "exact": {"precision": 0.5, "recall": 0.25, "f1": 0.333},
+        "overlap": {"precision": 0.5, "recall": 0.5, "f1": 0.5}, "recall_any_type": 0.5, "unreadable_parts": 1}
