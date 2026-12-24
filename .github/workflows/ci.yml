@@ -63,6 +63,7 @@ jobs:
             frontend.cache-to=type=gha,scope=frontend,mode=max
       - run: docker compose -f docker-compose.yml -f compose.smoke.yml up -d --wait --no-build
       - run: python ci/smoke.py
+      - run: docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' | tee -a "$GITHUB_STEP_SUMMARY"
       - if: failure()
         run: docker compose -f docker-compose.yml -f compose.smoke.yml logs
   publish:  # delivery: images of a green main go to GHCR
