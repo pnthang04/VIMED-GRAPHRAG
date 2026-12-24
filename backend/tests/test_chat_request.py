@@ -81,7 +81,8 @@ def test_context_numbers_each_article_once():
 def test_prompt_asks_for_citations_only_with_sources(monkeypatch):
     passage = {"source": "knowledge", "source_id": "flu", "title": "Flu", "source_url": None, "content": "text"}
     found = [passage]
-    monkeypatch.setattr(chat_agent, "retrieve", lambda *args: (found, []))
+    monkeypatch.setattr(chat_agent, "search_query", lambda *args: "flu")
+    monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: (found, []))
     service = chat_agent.ChatAgentService()
     messages, sources = service.messages("w1", "", "Cúm là gì?", None, "hybrid", None)
     assert chat_agent.CITE_PROMPT in messages[0]["content"] and len(sources) == 1

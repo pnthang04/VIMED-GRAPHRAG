@@ -19,7 +19,8 @@ from app.services.upstream import post_json
 logger = logging.getLogger("app")
 
 RRF_K = 60
-CANDIDATE_LIMIT = 20
+CANDIDATE_LIMIT = 20  # per search
+RERANK_LIMIT = 10  # the reranker is the most expensive call of a question, so it only reads the best candidates
 CONTEXT_LIMIT = 6
 GRAPH_NODES = 10  # entities nearest to the question
 GRAPH_EDGES = 50  # their facts; the articles of these facts become candidates
@@ -245,10 +246,15 @@ def rerank(workspace_id: str, query: str, candidates: list[dict], trace_id: str 
 
 
 def retrieve(workspace_id: str, query: str, route: str = "hybrid", trace_id: str | None = None,
-             graph: bool | None = None, limit: int = CONTEXT_LIMIT) -> tuple[list[dict], list[dict]]:
-    """Return (passages, graph facts) for a question, using one embedding call and one rerank call."""
-    with span("retrieve", "retriever", {"query": query, "route": route}) as run:
-        passages, facts = _retrieve(workspace_id, query, route, trace_id, graph, limit)
+             graph: bool | None = None, limit: int = CONTEXT_LIMIT,
+             search: str | None = None) -> tuple[list[dict], list[dict]]:
+    """Return (passages, graph facts) for a question, using one embedding call and one rerank call.
+
+    search is the question rewritten for the articles. The full-text search keeps the original words, which match
+    Vietnamese documents and FAQs.
+    """
+    with span("retrieve", "retriever", {"query": query, "search": search, "route": route}) as run:
+        passages, facts = _retrieve(workspace_id, query, search or query, route, trace_id, graph, limit)
         if run:
             run.end(outputs={"documents": [
                 {"type": "Document", "page_content": item["content"],
@@ -257,8 +263,8 @@ def retrieve(workspace_id: str, query: str, route: str = "hybrid", trace_id: str
     return passages, facts
 
 
-def _retrieve(workspace_id, query, route, trace_id, graph, limit):
-    query_vector = vector_literal(embed_texts(workspace_id, [query], "search_query", trace_id)[0])
+def _retrieve(workspace_id, query, search, route, trace_id, graph, limit):
+    query_vector = vector_literal(embed_texts(workspace_id, [search], "search_query", trace_id)[0])
     dense, sparse, linked, facts = [], [], [], []
     if route != "knowledge":
         dense += _dense_faqs(workspace_id, query_vector)
@@ -271,9 +277,9 @@ def _retrieve(workspace_id, query, route, trace_id, graph, limit):
             facts = edges[:GRAPH_FACTS]
             if edges:
                 linked = _dense_chunks(workspace_id, query_vector, list({edge["source_id"] for edge in edges}))
-    fused = reciprocal_rank_fusion(_best(dense), _best(sparse), linked)[:CANDIDATE_LIMIT]
+    fused = reciprocal_rank_fusion(_best(dense), _best(sparse), linked)[:max(RERANK_LIMIT, limit)]
     with span("rerank", inputs={"candidates": [item["title"] for item in fused], "from_graph": len(linked)}) as run:
-        passages = rerank(workspace_id, query, fused, trace_id, limit)
+        passages = rerank(workspace_id, search, fused, trace_id, limit)
         if run:
             run.end(outputs={"kept": [item["title"] for item in passages]})
     return passages, facts

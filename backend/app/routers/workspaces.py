@@ -17,6 +17,7 @@ from app.database.postgres import connect, execute, fetch_all, fetch_one
 from app.models.schemas import ChatRequest, ChatResponse, ConversationCreate, ConversationMessageBatchInput, ConversationTitleUpdate, FAQBatchInput, FAQInput, KnowledgeTextInput, KnowledgeTextUpdate, RecommendKeywordInput, RecommendKeywordUpdate, RetrieveRequest, WorkspaceConfigUpdate, WorkspaceCreate
 from app.services.chat_agent import ChatAgentService
 from app.services.langsmith import span
+from app.services.query_rewrite import search_query
 from app.services.rag_service import embed_faq, embed_texts, retrieve, trace_request_duration, vector_literal
 from app.services.upstream import UpstreamError
 from app.services.workspace_service import DEFAULT_SYSTEM_PROMPT, UPLOAD_ROOT, create_text_knowledge, ensure_workspace, parse_faq_table, process_document, public, reindex_knowledge, save_upload
@@ -190,7 +191,8 @@ async def chat_stream(request: ChatRequest):
 def post_retrieve(workspace_id: str, body: RetrieveRequest):
     """What a knowledge question would find, without asking the chat model. Not counted in the daily limit."""
     ensure_workspace(workspace_id)
-    passages, facts = retrieve(workspace_id, body.query, "knowledge", graph=body.graph, limit=body.limit)
+    passages, facts = retrieve(workspace_id, body.query, "knowledge", graph=body.graph, limit=body.limit,
+                               search=search_query(workspace_id, body.query))
     return {
         "items": [{"knowledge_id": item["source_id"], "title": item["title"], "source_url": item["source_url"],
                    "content": item["content"], "score": item["rerank_score"]} for item in passages],
