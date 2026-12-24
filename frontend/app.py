@@ -43,6 +43,10 @@ async def message(msg: cl.Message):
         result = await api("POST", "/api/v1/chat", json={"workspace_id": wid, "message": msg.content,
                                 "conversation_id": cl.user_session.get("conversation_id")})
         await cl.Message(content=result.get("answer", "Hiện chưa có câu trả lời.") + "\n\n_" + DISCLAIMER + "_").send()
+    except httpx.HTTPStatusError as error:
+        text = ("Hôm nay đã hết lượt hỏi, vui lòng quay lại vào ngày mai." if error.response.status_code == 429
+                else "Không thể hoàn tất câu trả lời. Vui lòng thử lại sau.")
+        await cl.Message(content=text).send()
     except Exception:
         await cl.Message(content="Không thể kết nối dịch vụ. Vui lòng thử lại sau.").send()
 
