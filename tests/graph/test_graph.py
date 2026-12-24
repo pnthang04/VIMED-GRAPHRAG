@@ -152,6 +152,17 @@ def test_long_article_is_split_and_merged():
     assert [(r.src.name, r.dst.name, r.evidence_text) for r in relations] == [("A", "B", "A causes B")]
 
 
+def test_scorer_matches_one_to_one_and_reproduces_documented_numbers():
+    from eval.graph.score import main, match
+
+    facts = [(["flu"], "has_symptom", ["fever"]), (["coronary artery disease"], "affects", ["heart"])]
+    fever = {"src": "Flu", "relation": "has_symptom", "dst": "Fever"}
+    other = {"src": "peripheral artery disease", "relation": "affects", "dst": "heart"}
+    assert match(facts, [fever, fever, other]) == {0: 0}
+    result = main()
+    assert (result["precision"], result["recall"], result["unjudged"]) == (0.86, 0.568, 0)
+
+
 def test_schema_and_normalization():
     assert normalize(Entity("  HIGH   blood pressure ", "disease")).name == "hypertension"
     with pytest.raises(ValueError):
