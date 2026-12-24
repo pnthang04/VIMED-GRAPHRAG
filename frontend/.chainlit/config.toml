@@ -1,5 +1,11 @@
 [project]
-enable_telemetry = false
+# The page is served from the same address as its API, so no other site needs access
+allow_origins = []
+
+[features]
+unsafe_allow_html = false
+# Every edit would be one more paid question, and the backend would still remember the original one
+edit_message = false
 
 [features.spontaneous_file_upload]
 enabled = false
@@ -7,8 +13,12 @@ enabled = false
 [UI]
 name = "ViMed"
 description = "Trợ lý hỏi đáp y khoa tiếng Việt. Chỉ để tham khảo, không thay thế bác sĩ. Cấp cứu gọi 115."
+language = "vi"
 default_theme = "light"
 confirm_new_chat = false
+# Without these two, link previews show the Chainlit project page and banner
+custom_meta_url = "/"
+custom_meta_image_url = "/favicon"
 
 [meta]
 generated_by = "2.11.1"
