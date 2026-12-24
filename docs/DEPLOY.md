@@ -70,7 +70,7 @@ Bước này gọi mô hình embedding của OpenRouter nên có tốn tiền, v
 
 ## 5. Cập nhật
 
-- **Sửa code**: gộp vào `main`. Render đợi mọi job CI của commit đó xong và xanh rồi mới deploy, kể cả job `publish` đóng gói image, nên mất khoảng 6 phút trước khi bắt đầu build. Chỉ thay đổi trong `backend/` mới deploy lại backend, chỉ thay đổi trong `frontend/` mới deploy lại trang chat. Sửa tài liệu thì không deploy.
+- **Sửa code**: gộp vào `main`. Render đợi mọi job CI của commit đó xong và xanh rồi mới deploy, kể cả job `publish` đóng gói image, nên mất khoảng 2 phút trước khi bắt đầu build. Chỉ thay đổi trong `backend/` mới deploy lại backend, chỉ thay đổi trong `frontend/` mới deploy lại trang chat. Sửa tài liệu thì không deploy.
 - **Deploy ngay, không đợi**: mở dịch vụ, chọn **Manual Deploy > Deploy latest commit**.
 - **Đổi tên đăng nhập, mật khẩu hoặc key**: mở dịch vụ, vào **Environment > Edit**, sửa giá trị, chọn **Save and deploy**. `DATABASE_URL` và `OPENROUTER_API_KEY` ở `vimed-backend`, `APP_USERNAME` và `APP_PASSWORD` ở `vimed-chat`.
 - **Bật trace LangSmith** (tùy chọn): tạo API key ở [smith.langchain.com](https://smith.langchain.com), mục Settings, rồi thêm biến `LANGSMITH_API_KEY` ở `vimed-backend`. Khi bật, nội dung câu hỏi và câu trả lời được gửi tới LangSmith.
