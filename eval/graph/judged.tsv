@@ -56,3 +56,92 @@ arteriovenousmalformations	arteriovenous malformations	affects	vascular system	o
 arteriovenousmalformations	arteriovenous malformations	has_symptom	speech	wrong
 nondrugpainmanagement	Acute pain	has_complication	chronic pain	ok
 nondrugpainmanagement	chronic pain	has_complication	severe problems	ok
+growthdisorders	growth disorders	is_a	disease	wrong
+growthdisorders	growth disorders	affects	pituitary gland	wrong
+cartilagedisorders	Osteoarthritis	affects	bones	wrong
+ectopicpregnancy	ectopic pregnancy	is_a	pregnancy	ok
+ectopicpregnancy	ectopic pregnancy	has_complication	life-threatening emergency	ok
+ectopicpregnancy	ectopic pregnancy	has_risk_factor	STIs	ok
+ectopicpregnancy	ectopic pregnancy	has_risk_factor	IUD	ok
+ectopicpregnancy	ectopic pregnancy	affects	organs	ok
+amblyopia	amblyopia	has_risk_factor	childhood cataracts	ok
+amblyopia	amblyopia	has_symptom	vision problems	ok
+atherosclerosis	atherosclerosis	has_risk_factor	blood cells	wrong
+atherosclerosis	atherosclerosis	has_risk_factor	calcium	wrong
+atherosclerosis	atherosclerosis	affects	heart	ok
+atherosclerosis	atherosclerosis	affects	legs	ok
+atherosclerosis	atherosclerosis	affects	arms	ok
+atherosclerosis	atherosclerosis	affects	pelvis	ok
+atherosclerosis	atherosclerosis	affects	neck arteries	ok
+atherosclerosis	atherosclerosis	affects	brain	ok
+atherosclerosis	atherosclerosis	affects	kidneys	ok
+atherosclerosis	atherosclerosis	affects	back of your brain	ok
+atherosclerosis	Mesenteric artery ischemia	affects	arteries	ok
+atherosclerosis	atherosclerosis	has_risk_factor	family history	ok
+atherosclerosis	atherosclerosis	has_risk_factor	saturated fats	ok
+atherosclerosis	atherosclerosis	has_symptom	angina	ok
+atherosclerosis	atherosclerosis	has_symptom	chest pain	ok
+atherosclerosis	atherosclerosis	has_symptom	palpitations	ok
+atherosclerosis	atherosclerosis	has_symptom	shortness of breath	ok
+atherosclerosis	atherosclerosis	has_symptom	bruit	ok
+atherosclerosis	atherosclerosis	has_symptom	transient ischemic attack	ok
+atherosclerosis	atherosclerosis	has_symptom	pain	ok
+atherosclerosis	atherosclerosis	has_symptom	aching	ok
+atherosclerosis	atherosclerosis	has_symptom	heaviness	ok
+atherosclerosis	atherosclerosis	has_symptom	cramping	ok
+atherosclerosis	atherosclerosis	has_symptom	weakness	ok
+atherosclerosis	atherosclerosis	has_symptom	numbness	ok
+atherosclerosis	atherosclerosis	affects	face	wrong
+atherosclerosis	atherosclerosis	has_symptom	vision trouble	ok
+atherosclerosis	atherosclerosis	has_symptom	weight loss	ok
+atherosclerosis	atherosclerosis	has_symptom	diarrhea	ok
+atherosclerosis	erectile dysfunction	has_risk_factor	atherosclerosis	ok
+atherosclerosis	erectile dysfunction	has_risk_factor	plaque buildup	ok
+atherosclerosis	atherosclerosis	affects	artery	ok
+atherosclerosis	atherosclerosis	treated_by	surgeries	ok
+atherosclerosis	atherosclerosis	has_risk_factor	salt	ok
+atherosclerosis	atherosclerosis	has_risk_factor	added sugars	ok
+atherosclerosis	atherosclerosis	has_risk_factor	alcohol	ok
+atherosclerosis	atherosclerosis	has_risk_factor	secondhand smoke	ok
+asthma	asthma	has_complication	flare-up	ok
+asthma	Occupational asthma	has_risk_factor	chemicals	ok
+asthma	asthma	has_symptom	inflamed	wrong
+asthma	asthma	has_symptom	narrowed	wrong
+asthma	asthma	has_risk_factor	secondhand smoke	ok
+asthma	asthma	has_risk_factor	chemical irritants	ok
+asthma	asthma	has_risk_factor	industrial dusts	ok
+asthma	asthma	has_symptom	Chest tightness	ok
+asthma	severe asthma	has_complication	life-threatening	wrong
+asthma	asthma	has_symptom	asthma symptoms	wrong
+asthma	asthma	has_symptom	asthma attacks	wrong
+asthma	asthma	has_risk_factor	Tobacco smoke	ok
+asthma	asthma	has_complication	airway inflammation	ok
+asthma	asthma	has_complication	narrowing of the airways	ok
+asthma	asthma	has_complication	severe attack	ok
+asthma	asthma	is_a	uncontrolled asthma	wrong
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	has_risk_factor	liver disease	wrong
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	has_complication	COPD	ok
+alpha1antitrypsindeficiency	AAT deficiency	has_complication	cirrhosis	ok
+alpha1antitrypsindeficiency	AATD	is_a	inherited condition	ok
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	is_a	genetic disorder	ok
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	has_symptom	liver damage	ok
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	is_a	AAT deficiency	wrong
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	has_symptom	symptoms	wrong
+gas	Gas	has_symptom	burping	ok
+prescriptiondrugmisuse	prescription drug misuse	affects	teenagers	wrong
+prescriptiondrugmisuse	prescription drug misuse	affects	older adults	wrong
+prescriptiondrugmisuse	prescription drug misuse	has_risk_factor	medical condition	ok
+prescriptiondrugmisuse	prescription drug misuse	has_risk_factor	pain	ok
+prescriptiondrugmisuse	prescription drug misuse	has_risk_factor	injury	ok
+prescriptiondrugmisuse	prescription drug misuse	has_risk_factor	chronic pain	ok
+prescriptiondrugmisuse	Drug addiction	affects	brain	ok
+prescriptiondrugmisuse	prescription drug misuse	has_risk_factor	higher doses	wrong
+prescriptiondrugmisuse	prescription drug misuse	has_symptom	cravings	ok
+prescriptiondrugmisuse	prescription drug misuse	has_complication	relapse	ok
+prescriptiondrugmisuse	prescription drug misuse	has_symptom	withdrawal	ok
+prescriptiondrugmisuse	prescription drug misuse	has_risk_factor	taking prescription drugs for pain	wrong
+arteriovenousmalformations	arteriovenous malformations	has_complication	leak blood	ok
+arteriovenousmalformations	arteriovenous malformations	affects	tissues	ok
+arteriovenousmalformations	arteriovenous malformations	affects	organs	wrong
+arteriovenousmalformations	arteriovenous malformations	has_symptom	symptoms	wrong
+arteriovenousmalformations	arteriovenous malformations	has_risk_factor	risk of bleeding	wrong

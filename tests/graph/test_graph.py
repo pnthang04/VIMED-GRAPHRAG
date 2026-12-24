@@ -160,7 +160,7 @@ def test_scorer_matches_one_to_one_and_reproduces_documented_numbers():
     other = {"src": "peripheral artery disease", "relation": "affects", "dst": "heart"}
     assert match(facts, [fever, fever, other]) == {0: 0}
     result = main()
-    assert (result["precision"], result["recall"], result["unjudged"]) == (0.86, 0.568, 0)
+    assert (result["precision"], result["recall"], result["unjudged"]) == (0.857, 0.695, 0)
 
 
 def test_schema_and_normalization():

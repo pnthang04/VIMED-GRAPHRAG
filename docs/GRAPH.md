@@ -28,7 +28,14 @@ Nạp file graph đã trích sẵn (tự áp dụng migration, nạp lại một
 
     python -m eval.graph.score --show
 
-20 bài MedlinePlus chọn ngẫu nhiên, 338 quan hệ đáp án (`eval/graph/gold.txt`). Qwen3.5-35B-A3B, gửi nguyên bài chưa cắt phần: precision 0,86, recall 0,568 trên 250 quan hệ.
+20 bài MedlinePlus chọn ngẫu nhiên, 338 quan hệ đáp án (`eval/graph/gold.txt`). Model Qwen3.5-35B-A3B:
+
+| Cách trích | Quan hệ trích ra | Precision | Recall |
+|---|---|---|---|
+| Gửi nguyên bài | 250 | 0,860 | 0,568 |
+| Cắt bài dài thành từng phần (`predictions.jsonl`) | 370 | 0,857 | 0,695 |
+
+- Precision tính cả các quan hệ trùng nghĩa viết bằng tên khác nhau. Cắt phần làm một số triệu chứng của thể bệnh con bị gán cho bệnh chính.
 
 - Đáp án và phán quyết trong `judged.tsv` do một mô hình AI (Claude) gán, không có chuyên gia y tế kiểm tra.
 - 20 bài này cũng được dùng để tìm và sửa lỗi bộ lọc, nên số đo có thể lạc quan hơn trên bài mới.
