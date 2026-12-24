@@ -64,9 +64,20 @@ def main():
             break
         time.sleep(1)
     assert status == "ready", status
+    article = {"title": "Smoke article", "source_url": "https://example.org/smoke"}
+    text = {"type": "text", "content": f"{MARKER}: Synthetic article.", **article}
+    assert json.loads(request(path, text))["status"] == "ready"
     query = {"workspace_id": workspace, "message": "Tài liệu nói gì?", "route": "knowledge"}
-    assert json.loads(request("/api/v1/chat", query))["answer"] == ANSWER
+    answer = json.loads(request("/api/v1/chat", query))
+    assert answer["answer"] == ANSWER
+    assert len(answer["sources"]) == 2 and article in answer["sources"]
+    # this stack has no graph tables, so asking for the graph must still work
+    found = json.loads(request(f"/api/v1/workspaces/{workspace}/retrieve", {"query": "Tài liệu nói gì?", "graph": True}))
+    assert len(found["items"]) == 2 and found["facts"] == []
     stream = request("/api/v1/chat/stream", query)
+    sources = [json.loads(line[6:]) for line in stream.splitlines() if line.startswith('data: {"sources":')]
+    assert sources == [{"sources": answer["sources"]}]
+    assert stream.index("event: route") < stream.index("event: sources") < stream.index("event: token")
     assert "event: token" in stream and "event: done" in stream and "event: error" not in stream
     tokens = [json.loads(line[6:])["token"] for line in stream.splitlines() if line.startswith('data: {"token":')]
     assert "".join(tokens) == ANSWER

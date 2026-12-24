@@ -1,53 +1,184 @@
 """Integration against a disposable, real PostgreSQL/pgvector service."""
+import json
 import os
+from pathlib import Path
 from uuid import uuid4
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg.conninfo import make_conninfo
 
 from app.config import settings
 from app.database import postgres
 from app.main import app
-from app.routers import workspaces
-from app.services import workspace_service, rag_service
+from app.services import upstream
+
+pytestmark = pytest.mark.integration
+MIGRATIONS = sorted((Path(__file__).parents[2] / "graph" / "migrations").glob("*.sql"))
 
 
-@pytest.mark.integration
-def test_workspace_and_vector_search(monkeypatch):
+def vector(x, y):
+    return "[" + ",".join(map(str, [x, y] + [0] * 1534)) + "]"
+
+
+@pytest.fixture
+def client(monkeypatch):
+    """The app on an empty schema of the test database."""
     url = os.getenv("TEST_DATABASE_URL")
     if not url:
         pytest.skip("TEST_DATABASE_URL is not configured")
-    monkeypatch.setattr(postgres, "DATABASE_URL", url)
-    monkeypatch.setattr(settings, "API_KEY", "")
-    monkeypatch.setattr(postgres, "_initialized", False)
-    vector = [1.0] + [0.0] * 1535
-    def embed(workspace_id, texts, input_type, trace_id=None):
-        return [vector for _ in texts]
-    monkeypatch.setattr(workspaces, "embed_texts", embed)
-    monkeypatch.setattr(workspace_service, "embed_texts", embed)
-    monkeypatch.setattr(rag_service, "embed_texts", embed)
-    monkeypatch.setattr(rag_service, "rerank", lambda workspace, query, candidates, trace=None: candidates)
-    left, right = f"test_{uuid4().hex}", f"test_{uuid4().hex}"
-    client = TestClient(app)
-    try:
-        for workspace in (left, right):
-            assert client.post("/api/v1/workspaces", json={"workspace_id": workspace}).status_code == 201
-        response = client.post(f"/api/v1/workspaces/{left}/knowledge",
-                               json={"type": "text", "title": "Ví dụ", "content": "Tài liệu giả lập"})
-        assert response.status_code == 201
-        assert response.json()["status"] == "ready"
-        assert rag_service.knowledge_retrieve(left, "Tài liệu")
-        assert not rag_service.knowledge_retrieve(right, "Tài liệu")
+    schema = f"test_{uuid4().hex}"
+    with psycopg.connect(url, autocommit=True) as admin:
+        admin.execute(f"CREATE SCHEMA {schema}")
+        monkeypatch.setattr(postgres, "DATABASE_URL", make_conninfo(url, options=f"-c search_path={schema},public"))
+        monkeypatch.setattr(postgres, "_initialized", False)
+        monkeypatch.setattr(postgres, "_idle", [])
+        monkeypatch.setattr(settings, "API_KEY", "")
+        try:
+            yield TestClient(app)
+        finally:
+            for connection, _ in postgres._idle:
+                connection.close()
+            admin.execute(f"DROP SCHEMA {schema} CASCADE")
 
-        answers = []
-        monkeypatch.setattr(workspaces.chat_service, "process_workspace_message",
-                            lambda *args, **kwargs: answers.append(1) or "Trả lời")
-        postgres.execute("DELETE FROM chat_daily", ())
-        monkeypatch.setattr(settings, "DAILY_CHAT_LIMIT", 2)
-        question = {"workspace_id": left, "message": "Cúm là gì?"}
-        assert [client.post("/api/v1/chat", json=question).status_code for _ in range(4)] == [200, 200, 429, 429]
-        assert client.post("/api/v1/chat/stream", json=question).status_code == 429
-        assert len(answers) == 2  # refused questions never reach the model
-    finally:
-        postgres.execute("DELETE FROM chat_daily", ())
-        postgres.execute("DELETE FROM workspaces WHERE workspace_id IN (%s,%s)", (left, right))
+
+@pytest.fixture
+def provider(monkeypatch):
+    """Fake OpenRouter; return the calls it received. Every text has the same embedding."""
+    calls = []
+
+    class Response:
+        ok = True
+
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            pass
+
+        def json(self):
+            return self.payload
+
+        def iter_lines(self):
+            return [b"data: " + json.dumps(self.payload).encode(), b"data: [DONE]"]
+
+    def post(url, json, **kwargs):
+        calls.append((url.rsplit("/", 1)[-1], json))
+        if url.endswith("/embeddings"):
+            return Response({"data": [{"index": i, "embedding": [1.0] + [0.0] * 1535} for i, _ in enumerate(json["input"])]})
+        if url.endswith("/rerank"):
+            return Response({"results": [{"index": i, "relevance_score": 1.0} for i in range(json["top_n"])]})
+        return Response({"choices": [{"delta": {"content": "Trả lời [1]"}}]})
+
+    monkeypatch.setattr(upstream.requests, "post", post)
+    return calls
+
+
+def add_article(workspace, article, embedding):
+    """Insert an article the way the data loader does: its id is the article id."""
+    postgres.execute(
+        "INSERT INTO knowledge (id, workspace_id, type, title, content, status, source_url) VALUES (%s, %s, 'text', %s, %s, 'ready', %s)",
+        (article, workspace, article.title(), article, f"https://example.org/{article}"))
+    postgres.execute(
+        "INSERT INTO knowledge_chunks (workspace_id, knowledge_id, position, content, embedding) VALUES (%s, %s, 0, %s, %s::vector)",
+        (workspace, article, f"About {article}", embedding))
+
+
+def add_fact(article, src, dst, embedding):
+    ids = [postgres.fetch_one(
+        "INSERT INTO graph_nodes (name, type, embedding) VALUES (%s, 'other', %s::vector) "
+        "ON CONFLICT (name, type) DO UPDATE SET name = EXCLUDED.name RETURNING id", (name, embedding))["id"]
+        for name in (src, dst)]
+    postgres.execute(
+        "INSERT INTO graph_edges (src, dst, relation, evidence_text, source_url, doc_id) VALUES (%s, %s, 'has_symptom', %s, %s, %s)",
+        (*ids, f"{src} causes {dst}", f"https://example.org/{article}", article))
+
+
+def test_workspace_and_vector_search(client, provider):
+    for workspace in ("left", "right"):
+        assert client.post("/api/v1/workspaces", json={"workspace_id": workspace}).status_code == 201
+    response = client.post("/api/v1/workspaces/left/knowledge", json={
+        "type": "text", "title": "Ví dụ", "content": "Tài liệu giả lập", "source_url": "https://example.org/1"})
+    assert response.status_code == 201
+    assert response.json()["status"] == "ready"
+
+    # no graph tables here: the graph is skipped and the question still works
+    found = client.post("/api/v1/workspaces/left/retrieve", json={"query": "Tài liệu", "graph": True}).json()
+    assert found == {"facts": [], "items": [{
+        "knowledge_id": response.json()["id"], "title": "Ví dụ", "source_url": "https://example.org/1",
+        "content": "Tài liệu giả lập", "score": 1.0}]}
+    assert client.post("/api/v1/workspaces/right/retrieve", json={"query": "Tài liệu"}).json() == {"items": [], "facts": []}
+    assert client.post("/api/v1/workspaces/left/retrieve", json={"query": "x", "limit": 21}).status_code == 422
+
+    faq = {"faqs": [{"id": "f1", "question": "Cúm là gì?", "answer": "Một bệnh"}]}
+    assert client.post("/api/v1/workspaces/left/faqs", json=faq).status_code == 201
+    answer = client.post("/api/v1/chat", json={"workspace_id": "left", "message": "Cúm là gì?"}).json()
+    assert {"title": "Cúm là gì?", "source_url": None} in answer["sources"] and len(answer["sources"]) == 2
+
+
+def test_graph_adds_facts_and_candidates_of_this_workspace_only(client, provider):
+    for workspace in ("left", "right"):
+        client.post("/api/v1/workspaces", json={"workspace_id": workspace})
+    for migration in MIGRATIONS:
+        postgres.execute(migration.read_text(encoding="utf-8"), None)
+    add_article("left", "nearest", vector(1, 0))  # has no graph record
+    add_article("left", "asthma", vector(1, 1))
+    add_article("right", "private", vector(1, 0))
+    add_fact("asthma", "asthma", "wheezing", vector(1, 0.5))
+    add_fact("private", "asthma", "private finding", vector(1, 0))  # shares a node with the left workspace
+    postgres.execute("INSERT INTO graph_nodes (name, type) VALUES ('no embedding', 'other')")
+
+    def retrieve(workspace, graph):
+        return client.post(f"/api/v1/workspaces/{workspace}/retrieve", json={"query": "Hen", "graph": graph}).json()
+
+    left = retrieve("left", True)
+    assert left["facts"] == [{
+        "src": "asthma", "relation": "has_symptom", "dst": "wheezing", "evidence": "asthma causes wheezing",
+        "knowledge_id": "asthma", "title": "Asthma", "source_url": "https://example.org/asthma"}]
+    assert [item["knowledge_id"] for item in left["items"]] == ["asthma", "nearest"]
+    assert [fact["dst"] for fact in retrieve("right", True)["facts"]] == ["private finding"]
+    plain = retrieve("left", False)
+    assert plain["facts"] == [] and [item["knowledge_id"] for item in plain["items"]] == ["nearest", "asthma"]
+
+    provider.clear()
+    question = {"workspace_id": "left", "message": "Hen có triệu chứng gì?"}
+    answer = client.post("/api/v1/chat", json=question).json()
+    assert answer["answer"] == "Trả lời [1]"
+    assert answer["sources"] == [{"title": "Asthma", "source_url": "https://example.org/asthma"},
+                                 {"title": "Nearest", "source_url": "https://example.org/nearest"}]
+    assert [name for name, _ in provider] == ["embeddings", "rerank", "completions"]
+    prompt = provider[-1][1]["messages"][0]["content"]
+    assert '[1] asthma | has_symptom | wheezing | "asthma causes wheezing"' in prompt and "private" not in prompt
+
+    stream = client.post("/api/v1/chat/stream", json=question).text
+    events = [line[7:] for line in stream.splitlines() if line.startswith("event: ")]
+    assert events == ["purpose", "route", "sources", "token", "done"]
+
+
+def test_daily_limit_does_not_count_failed_questions(client, provider, monkeypatch):
+    monkeypatch.setattr(settings, "DAILY_CHAT_LIMIT", 2)
+    question = {"workspace_id": "left", "message": "Cúm là gì?"}
+    working = upstream.requests.post
+    monkeypatch.setattr(upstream.requests, "post", lambda url, **kwargs: type("Response", (), {
+        "ok": False, "status_code": 402, "close": lambda self: None})())
+    assert client.post("/api/v1/chat", json=question).status_code == 503
+    monkeypatch.setattr(upstream.requests, "post", working)
+    assert [client.post("/api/v1/chat", json=question).status_code for _ in range(4)] == [200, 200, 429, 429]
+    assert client.post("/api/v1/chat/stream", json=question).status_code == 429
+    assert [name for name, _ in provider].count("completions") == 2  # refused questions never reach the model
+
+
+def test_connections_are_reused_and_dead_ones_replaced(client):
+    first = postgres.fetch_one("SELECT pg_backend_pid() AS pid")["pid"]
+    assert postgres.fetch_one("SELECT pg_backend_pid() AS pid")["pid"] == first
+    with pytest.raises(psycopg.errors.UndefinedTable), postgres.connect() as connection:
+        connection.execute("INSERT INTO workspaces (workspace_id, system_prompt) VALUES ('undone', '')")
+        connection.execute("SELECT * FROM missing_table")
+    assert postgres.fetch_one("SELECT * FROM workspaces") is None  # rolled back, connection still usable
+    with psycopg.connect(os.environ["TEST_DATABASE_URL"], autocommit=True) as admin:
+        admin.execute("SELECT pg_terminate_backend(%s, 5000)", (first,))
+    assert postgres.fetch_one("SELECT pg_backend_pid() AS pid")["pid"] != first

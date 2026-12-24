@@ -16,7 +16,8 @@ class Handler(BaseHTTPRequestHandler):
             result = {"results": [{"index": i, "relevance_score": 1.0}
                                   for i in range(min(body["top_n"], len(body["documents"])))]}
         elif self.path == "/v1/chat/completions":
-            if MARKER not in json.dumps(body["messages"]):
+            prompt = json.dumps(body["messages"])
+            if MARKER not in prompt or "[1]" not in prompt:
                 self.send_error(400, "Retrieved document missing")
                 return
             if body.get("stream"):
