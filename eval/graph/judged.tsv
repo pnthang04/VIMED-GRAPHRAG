@@ -1,0 +1,58 @@
+growthdisorders	growth disorders	has_symptom	tall	wrong
+growthdisorders	growth disorders	affects	height	wrong
+growthdisorders	growth disorders	affects	weight	wrong
+growthdisorders	growth disorders	affects	sexual maturity	wrong
+growthdisorders	gland problem	is_a	disease	wrong
+growthdisorders	gigantism	affects	body	ok
+cartilagedisorders	Osteoarthritis	has_symptom	pain	wrong
+cartilagedisorders	Osteoarthritis	has_symptom	limited movement	wrong
+cartilagedisorders	Osteoarthritis	has_complication	joint damage	wrong
+cartilagedisorders	Osteoarthritis	has_complication	deformity	wrong
+cartilagedisorders	Osteoarthritis	affects	joint	wrong
+cartilagedisorders	Osteoarthritis	has_risk_factor	Tears	wrong
+cartilagedisorders	Osteoarthritis	has_risk_factor	injuries	wrong
+cartilagedisorders	Osteoarthritis	has_risk_factor	sports injuries	wrong
+cartilagedisorders	Osteoarthritis	has_risk_factor	Genetic factors	wrong
+cartilagedisorders	Osteoarthritis	has_risk_factor	arthritis	wrong
+chiarimalformation	Chiari malformations	has_symptom	abnormal feelings	ok
+hormones	Hormones	affects	tissues	wrong
+hormones	Hormones	affects	organs	wrong
+hormones	Hormones	affects	cells	wrong
+hormones	Hormones	affects	body	wrong
+hormones	hormone disorder	has_symptom	symptoms	wrong
+ectopicpregnancy	ectopic pregnancy	is_a	miscarriage	wrong
+ectopicpregnancy	ectopic pregnancy	has_symptom	Vaginal bleeding	ok
+infectioncontrol	infections	has_risk_factor	spread of infections	wrong
+infectioncontrol	infectious diseases	has_risk_factor	spread of infectious diseases	wrong
+amyloidosis	amyloidosis	has_risk_factor	cancer	ok
+amblyopia	amblyopia	is_a	lazy eye	wrong
+amblyopia	amblyopia	has_risk_factor	Cataract	ok
+amblyopia	amblyopia	has_symptom	shutting one eye	ok
+amblyopia	amblyopia	has_symptom	poor depth perception	ok
+amblyopia	amblyopia	treated_by	contact lenses	ok
+addisondisease	Addison disease	has_complication	fatal	ok
+atherosclerosis	Peripheral artery disease	affects	arms	ok
+atherosclerosis	Peripheral artery disease	affects	pelvis	ok
+atherosclerosis	Carotid artery disease	affects	brain	ok
+atherosclerosis	Coronary artery disease	has_symptom	chest pain	ok
+atherosclerosis	Carotid artery disease	has_symptom	mini-stroke	ok
+asthma	asthma	has_symptom	chest tightness	ok
+asthma	asthma	has_symptom	whistling sound	ok
+asthma	asthma	has_complication	life-threatening	wrong
+asthma	asthma	has_risk_factor	family history	ok
+asthma	asthma	has_risk_factor	ethnicity	ok
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	has_risk_factor	smoking	wrong
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	has_risk_factor	smoker	wrong
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	has_risk_factor	pollution	wrong
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	has_risk_factor	dust	wrong
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	has_risk_factor	secondhand smoke	wrong
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	has_risk_factor	air pollution	wrong
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	has_risk_factor	alcohol	wrong
+gas	Gas	affects	large intestine	ok
+gas	lactose intolerance	has_risk_factor	Gas	wrong
+prescriptiondrugmisuse	prescription drug misuse	has_complication	withdrawal	ok
+prescriptiondrugmisuse	prescription drug misuse	has_symptom	side effects	wrong
+arteriovenousmalformations	arteriovenous malformations	affects	vascular system	ok
+arteriovenousmalformations	arteriovenous malformations	has_symptom	speech	wrong
+nondrugpainmanagement	Acute pain	has_complication	chronic pain	ok
+nondrugpainmanagement	chronic pain	has_complication	severe problems	ok

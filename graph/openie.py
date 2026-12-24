@@ -8,7 +8,7 @@ import json
 import re
 from abc import ABC, abstractmethod
 
-from graph.schema import OBJECT_TYPES, RELATIONS, SUBJECT_TYPES, TYPES
+from graph.schema import IMPLIED_TYPE, OBJECT_TYPES, RELATIONS, SUBJECT_TYPES, TYPES
 
 # organisations are sources of the article, not medical entities
 ORGANISATION = re.compile(r"\b(institutes?|NIH|NIDDK|library of medicine|centers for disease)\b", re.I)
@@ -46,6 +46,21 @@ def processing_phrases(phrase):
     if not isinstance(phrase, str):
         raise ValueError("Entity must be a string")
     return re.sub(r"[^A-Za-z0-9 ]", " ", phrase.lower()).strip()
+
+
+def split_passage(text, limit=1500):
+    """Split a long passage at its question headings, then at sentence ends, into parts of about limit characters.
+
+    One prompt returns at most 30 triples, so long articles lose facts when sent whole.
+    """
+    parts = []
+    for section in re.split(r"(?<=\S) (?=(?:What|How|Who|Why|When|Can|Is|Are|Do|Does|Should)\b[^.?!]{5,150}\?)", text):
+        for sentence in [section] if len(section) <= limit else re.split(r"(?<=[.?!]) ", section):
+            if parts and len(parts[-1]) + 1 + len(sentence) <= limit:
+                parts[-1] += " " + sentence
+            else:
+                parts.append(sentence)
+    return parts
 
 
 class BaseOPENIEModel(ABC):
@@ -108,6 +123,7 @@ class LLMOPENIEModel(BaseOPENIEModel):
         topic, types = self.title.strip(), dict(entities)
         if topic and topic.lower() not in names and not ORGANISATION.search(topic):
             names[topic.lower()], types[topic] = topic, "other"
+        source = (self.title + "\n" + text).lower()
         seen, unique = set(), []
         for triple in triples:
             # Drop malformed or off-schema triples instead of rejecting the whole passage: greedy
@@ -118,13 +134,20 @@ class LLMOPENIEModel(BaseOPENIEModel):
                 continue
             subject = names.get(triple["subject"].strip().lower())
             obj = names.get(triple["object"].strip().lower())
+            if obj is None and triple["predicate"] in RELATIONS:
+                # NER missed it: accept the object if the passage has it as whole words
+                name = triple["object"].strip()
+                if (re.search(r"(?<!\w)" + re.escape(name.lower()) + r"(?!\w)", source)
+                        and processing_phrases(name) and not ORGANISATION.search(name)):
+                    obj = name
             key = (subject, triple["predicate"], obj)
             if triple["predicate"] not in RELATIONS or not subject or not obj or subject == obj or key in seen:
                 continue
-            if (types[subject] not in SUBJECT_TYPES
-                    or types[obj] not in OBJECT_TYPES[triple["predicate"]]):
+            kind = types.get(obj, IMPLIED_TYPE[triple["predicate"]])
+            if types[subject] not in SUBJECT_TYPES or kind not in OBJECT_TYPES[triple["predicate"]]:
                 continue
             seen.add(key)
             unique.append(dict(triple, subject=subject, object=obj))
-            entities.update({subject: types[subject], obj: types[obj]})
+            names[obj.lower()], types[obj] = obj, kind
+            entities.update({subject: types[subject], obj: kind})
         return {"named_entities": entities, "triples": unique}

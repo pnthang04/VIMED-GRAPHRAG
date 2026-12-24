@@ -1,0 +1,385 @@
+# Gold relations for 20 randomly chosen MedlinePlus health topic summaries.
+# Annotator: Claude (an AI model), not a medical expert; one annotator, no second review.
+# Written from the source text before reading the model's output for these articles.
+#
+# "@id name|alias" starts an article and names its main subject.
+# "relation object|alias"            fact about the main subject
+# "subject|alias > relation object"  fact about another subject (a subtype, say)
+
+@growthdisorders growth disorders|growth disorder|gigantism|acromegaly
+has_symptom very slow growth|very fast growth|very short|slow growth|short
+has_risk_factor gland problem|disease|pituitary gland tumor
+has_risk_factor too much growth hormone|too little growth hormone
+treated_by growth hormone|treatment with growth hormone
+treated_by surgery
+treated_by medicines
+treated_by radiation therapy
+gigantism > has_symptom grow too much|bones and body grow too much
+acromegaly > has_symptom hands, feet and face larger than normal|larger than normal
+acromegaly > affects hands
+acromegaly > affects feet
+acromegaly > affects face
+gigantism > affects bones
+
+@cartilagedisorders cartilage disorders|cartilage problems
+affects cartilage
+affects joints|joint
+has_symptom pain
+has_symptom limited movement
+has_complication joint damage
+has_complication deformity
+has_risk_factor tears and injuries|sports injuries|injuries|tears
+has_risk_factor genetic factors
+has_risk_factor arthritis|other disorders
+osteoarthritis > has_risk_factor breakdown of cartilage
+
+@chiarimalformation chiari malformations|chiari malformation|cms|cm
+is_a structural defects
+affects cerebellum
+affects brain tissue|brain
+affects spinal canal
+has_risk_factor skull is too small|part of the skull is too small|skull
+has_risk_factor neural tube defects
+has_symptom neck pain
+has_symptom balance problems
+has_symptom numbness|abnormal feelings
+has_symptom dizziness
+has_symptom vision problems
+has_symptom difficulty swallowing
+has_symptom poor hand coordination
+diagnosed_by imaging tests
+treated_by medicines
+treated_by surgery
+has_complication nerve damage
+
+@evaluatinghealthinformation health information
+
+@hormones hormone disorder|hormones
+diagnosed_by laboratory tests|hormone levels|lab tests
+
+@ectopicpregnancy ectopic pregnancy|ectopic pregnancies
+affects fallopian tubes
+affects ovaries
+affects abdominal cavity
+affects cervix|lower part of the uterus|uterus
+has_complication burst|fallopian tube can burst
+has_complication internal bleeding
+has_risk_factor problem with your fallopian tubes|fallopian tubes
+has_risk_factor previous ectopic pregnancy
+has_risk_factor pelvic surgery|fallopian tube surgery|abdominal surgery|surgery
+has_risk_factor sexually transmitted infections|stis
+has_risk_factor pelvic inflammatory disease
+has_risk_factor endometriosis
+has_risk_factor intrauterine device|iud
+has_risk_factor tubal ligation
+has_risk_factor smoking
+has_risk_factor older than age 35|age
+has_risk_factor infertility treatments
+has_symptom missed period
+has_symptom breast tenderness
+has_symptom nausea
+has_symptom vaginal bleeding
+has_symptom pelvic pain
+has_symptom abdominal pain|belly pain
+has_symptom shoulder pain
+has_symptom feeling dizzy|faint|dizzy
+diagnosed_by blood tests
+diagnosed_by ultrasound
+diagnosed_by pregnancy test
+diagnosed_by pelvic exam
+treated_by medicine
+treated_by surgery
+
+@exerciseforolderadults exercise
+
+@infectioncontrol infection control|infections
+
+@amyloidosis amyloidosis
+has_risk_factor abnormal proteins|amyloids
+affects kidney
+affects heart
+affects organs
+has_complication organs to become stiff|stiff|unable to work
+primary amyloidosis|primary > is_a amyloidosis
+secondary amyloidosis|secondary > is_a amyloidosis
+familial amyloidosis|familial > is_a amyloidosis
+secondary amyloidosis|secondary > has_risk_factor another disease
+secondary amyloidosis|secondary > has_risk_factor cancer
+familial amyloidosis|familial > has_risk_factor genes
+
+@amblyopia amblyopia|lazy eye
+has_symptom reduced vision
+affects eye|eyes
+affects brain
+has_risk_factor strabismus
+has_risk_factor refractive errors
+has_risk_factor nearsightedness
+has_risk_factor farsightedness
+has_risk_factor astigmatism
+has_risk_factor cataract|childhood cataracts
+has_risk_factor drooping eyelid
+has_risk_factor scar
+has_risk_factor born prematurely|premature
+has_risk_factor low birth weight
+has_risk_factor family history
+has_risk_factor developmental disability
+has_symptom squinting|shutting one eye
+has_symptom tilting their head
+has_symptom poor depth perception|judging how far away things are
+has_complication lifelong vision problems|vision problems
+diagnosed_by vision screening
+diagnosed_by eye exam
+treated_by glasses|contact lenses
+treated_by surgery
+treated_by patch
+treated_by eye drops
+treated_by binocular digital therapy
+
+@addisondisease addison disease
+affects adrenal glands
+has_risk_factor problem with your immune system|immune system
+has_risk_factor infections
+has_risk_factor cancer
+has_risk_factor don't make enough of these hormones|hormones
+has_symptom weight loss
+has_symptom muscle weakness
+has_symptom fatigue
+has_symptom low blood pressure
+has_symptom patchy or dark skin|dark skin
+diagnosed_by lab tests
+treated_by hormone pills
+
+@atherosclerosis atherosclerosis
+is_a arteriosclerosis
+affects arteries
+has_risk_factor plaque|plaque buildup
+has_risk_factor damage to the arteries
+has_risk_factor unhealthy lifestyle habits
+has_risk_factor medical conditions
+has_risk_factor genes
+has_risk_factor high blood pressure
+has_risk_factor high blood cholesterol
+has_risk_factor diabetes
+has_risk_factor metabolic syndrome
+has_risk_factor inflammatory diseases
+has_risk_factor rheumatoid arthritis
+has_risk_factor psoriasis
+has_risk_factor family history of high blood cholesterol|family history
+has_risk_factor saturated fats
+has_risk_factor smoke|smoking
+has_risk_factor chew tobacco|tobacco
+has_risk_factor older|age
+coronary artery disease|cad > is_a atherosclerosis
+peripheral artery disease|pad > is_a atherosclerosis
+carotid artery disease > is_a atherosclerosis
+renal artery stenosis > is_a atherosclerosis
+vertebral artery disease > is_a atherosclerosis
+mesenteric artery ischemia > is_a atherosclerosis
+coronary artery disease|cad > affects heart|arteries of your heart
+peripheral artery disease|pad > affects legs|arms|pelvis
+carotid artery disease > affects neck arteries|neck|brain
+renal artery stenosis > affects kidneys
+vertebral artery disease > affects brain
+mesenteric artery ischemia > affects intestines
+coronary artery disease|cad > has_symptom angina|chest pain
+coronary artery disease|cad > has_symptom palpitations
+coronary artery disease|cad > has_symptom shortness of breath
+carotid artery disease > has_symptom bruit
+carotid artery disease > has_symptom transient ischemic attack|tia|mini stroke
+peripheral artery disease|pad > has_symptom pain
+peripheral artery disease|pad > has_symptom aching
+peripheral artery disease|pad > has_symptom heaviness
+peripheral artery disease|pad > has_symptom cramping
+vertebral artery disease > has_symptom problems with thinking and memory
+vertebral artery disease > has_symptom weakness
+vertebral artery disease > has_symptom numbness
+vertebral artery disease > has_symptom vision trouble
+vertebral artery disease > has_symptom transient ischemic attack
+mesenteric artery ischemia > has_symptom severe pain after meals|severe pain
+mesenteric artery ischemia > has_symptom weight loss
+mesenteric artery ischemia > has_symptom diarrhea
+has_symptom erectile dysfunction
+has_complication blood clot
+has_complication heart attack
+has_complication stroke
+has_complication vascular dementia
+has_complication limb loss
+diagnosed_by physical exam
+diagnosed_by medical history|medical and family health history
+diagnosed_by blood tests
+diagnosed_by heart health tests
+treated_by heart-healthy lifestyle changes|lifestyle changes
+treated_by medicines
+treated_by procedures|surgeries
+treated_by cardiac rehabilitation
+
+@asthma asthma
+is_a lung disease
+affects airways
+affects lungs
+has_risk_factor genetics|family history
+has_risk_factor environment
+has_risk_factor allergens
+has_risk_factor dust mites
+has_risk_factor mold
+has_risk_factor pets
+has_risk_factor pollen
+has_risk_factor pests|cockroaches|mice
+has_risk_factor cold air
+has_risk_factor medicines
+has_risk_factor chemicals|household chemicals|chemical irritants
+has_risk_factor infections
+has_risk_factor colds
+has_risk_factor flu
+has_risk_factor air pollution
+has_risk_factor tobacco smoke|secondhand smoke
+has_risk_factor industrial dusts
+has_risk_factor physical exercise|exercise
+has_risk_factor race|ethnicity
+has_risk_factor obesity
+has_risk_factor allergies
+has_risk_factor viral respiratory infections
+has_risk_factor sex
+has_symptom wheezing
+has_symptom coughing
+has_symptom chest tightness|tightness in your chest
+has_symptom shortness of breath
+has_complication asthma attack|flare up|asthma attacks
+allergic asthma > is_a asthma
+nonallergic asthma > is_a asthma
+occupational asthma > is_a asthma
+exercise induced asthma > is_a asthma
+diagnosed_by physical exam
+diagnosed_by medical history
+diagnosed_by lung function tests
+diagnosed_by spirometry
+diagnosed_by tests to measure how your airways react
+diagnosed_by peak expiratory flow|pef
+diagnosed_by fractional exhaled nitric oxide|feno
+diagnosed_by allergy skin or blood tests|blood tests|allergy tests
+treated_by strategies to avoid triggers|avoid triggers
+treated_by short-term relief medicines|quick-relief medicines
+treated_by inhaler
+treated_by control medicines
+treated_by emergency care
+treated_by bronchial thermoplasty
+
+@alpha1antitrypsindeficiency alpha-1 antitrypsin deficiency|aat deficiency|aatd
+is_a inherited condition|genetic disorder
+has_risk_factor changes in the serpina1 gene|gene changes|mutations|serpina1 gene
+affects lungs
+affects liver
+has_complication lung disease
+has_complication liver disease
+has_complication chronic obstructive pulmonary disease|copd
+has_complication cirrhosis
+has_complication liver damage
+has_complication lung damage
+has_symptom wheezing
+has_symptom shortness of breath
+has_symptom chronic cough|cough with phlegm
+has_symptom repeated respiratory infections|respiratory infections
+has_symptom chest pain
+has_symptom fatigue
+has_symptom faster than normal heartbeat
+has_symptom vision problems
+has_symptom losing weight
+has_symptom jaundice
+has_symptom swelling in your legs|swelling
+has_symptom painful lumps or patches|skin problems
+diagnosed_by blood test
+diagnosed_by genetic test
+diagnosed_by genotype test
+diagnosed_by phenotype test
+diagnosed_by lung function tests
+diagnosed_by liver enzyme tests
+treated_by inhaled medicines
+treated_by pulmonary rehabilitation
+treated_by oxygen therapy
+treated_by augmentation therapy
+treated_by lung surgery
+treated_by lung transplant
+treated_by liver transplant
+treated_by quit smoking
+
+@organdonation organ donation
+
+@gas gas
+affects digestive tract
+has_risk_factor air that you swallow|swallow air
+has_risk_factor breakdown of undigested food|bacteria
+has_risk_factor certain foods|foods
+has_symptom pain
+has_symptom bloating
+has_symptom belching|burping
+has_symptom flatulence
+treated_by medicines
+treated_by drinking lots of water|water
+treated_by eating more slowly
+treated_by avoiding milk products
+
+@prescriptiondrugmisuse prescription drug misuse
+has_complication addiction|drug addiction
+has_risk_factor lack of knowledge
+has_risk_factor previous addiction
+has_risk_factor mental health conditions
+treated_by medicines
+treated_by counseling
+treated_by individual therapy|family therapy|group therapy|therapy
+drug addiction > is_a chronic brain disease|brain disease
+
+@healthcheckup health checkup|checkups
+
+@arteriovenousmalformations arteriovenous malformations|avms|avm
+is_a defects in your vascular system|defects
+affects arteries
+affects veins
+affects brain
+affects spinal cord
+has_complication tissue damage
+has_complication death of nerve cells
+has_complication burst|leak blood
+has_complication hemorrhage
+has_complication stroke
+has_complication brain damage
+has_risk_factor born with them
+has_symptom seizures
+has_symptom headache
+has_symptom pain
+has_symptom vision problems
+has_symptom muscle weakness
+has_symptom problems with movement and speech
+has_symptom confusion
+has_symptom dizziness
+has_symptom loss of consciousness
+diagnosed_by physical exam
+diagnosed_by medical history
+diagnosed_by imaging tests
+diagnosed_by ct scan
+diagnosed_by mri
+diagnosed_by ultrasound
+diagnosed_by cerebral angiography
+treated_by monitoring
+treated_by medicines
+treated_by surgery
+
+@nondrugpainmanagement pain|non-drug pain management
+acute pain > is_a pain
+chronic pain > is_a pain
+acute pain > has_risk_factor disease
+acute pain > has_risk_factor injury
+acute pain > has_risk_factor inflammation
+treated_by pain relievers
+treated_by opioids
+treated_by acupuncture
+treated_by biofeedback
+treated_by electrical stimulation
+treated_by transcutaneous electrical stimulation|tens
+treated_by implanted electric nerve stimulation
+treated_by deep brain or spinal cord stimulation
+treated_by massage therapy|massage
+treated_by meditation
+treated_by physical therapy
+treated_by psychotherapy|talk therapy
+treated_by relaxation therapy
+treated_by surgery

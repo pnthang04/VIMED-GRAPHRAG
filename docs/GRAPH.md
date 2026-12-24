@@ -1,6 +1,6 @@
 # Trích xuất knowledge graph
 
-Pipeline trích xuất thực thể và quan hệ từ summary tiếng Anh. Chất lượng chưa được đo bằng bộ đáp án; cần đánh giá trước khi sử dụng. `graph_nodes` lưu tên và loại, `graph_edges` lưu quan hệ, bằng chứng nguyên văn, URL và ID tài liệu.
+Pipeline trích xuất thực thể và quan hệ từ summary tiếng Anh. Chưa đủ tin cậy để trả lời câu hỏi y khoa cho người dùng; xem mục Đánh giá. `graph_nodes` lưu tên và loại, `graph_edges` lưu quan hệ, bằng chứng nguyên văn, URL và ID tài liệu.
 
 `graph/openie.py` chuyển thể NER, OpenIE, ý tưởng prompt và tiện ích JSON từ GFM-RAG; xem từng nguồn trong [NOTICE](../NOTICE.md). Không dùng LangChain hay eval; phản hồi được giải mã JSON và kiểm tra cấu trúc.
 
@@ -8,8 +8,9 @@ Pipeline trích xuất thực thể và quan hệ từ summary tiếng Anh. Ch�
 
 - Loại thực thể và quan hệ nằm trong `graph/schema.py` (`TYPES`, `RELATIONS`).
 - Thực thể phải xuất hiện nguyên văn (không phân biệt hoa thường) trong tiêu đề hoặc đoạn văn.
-- Quan hệ bị bỏ nếu predicate ngoài danh sách, chủ thể hoặc đối tượng không nằm trong danh sách thực thể, hoặc bằng chứng không nằm trong đoạn gốc.
-- Tối đa 30 triple mỗi đoạn được yêu cầu trong prompt; triple trùng bị loại.
+- Chủ thể phải nằm trong danh sách thực thể hoặc là tiêu đề bài. Đối tượng phải nằm trong danh sách thực thể hoặc xuất hiện nguyên từ trong đoạn gốc.
+- Bằng chứng luôn là chuỗi có thật trong bài. Trích dẫn rút gọn kiểu "Symptoms include: ... Dizziness" được dựng lại từ đoạn gốc, tối đa 1000 ký tự; không dựng được thì bỏ quan hệ.
+- Bài dài được cắt theo tiêu đề dạng câu hỏi thành các phần khoảng 1500 ký tự (`split_passage`), trích từng phần rồi gộp. Prompt yêu cầu tối đa 30 triple mỗi phần; triple trùng bị loại.
 
 ## Cách chạy
 
@@ -18,5 +19,19 @@ Pipeline trích xuất thực thể và quan hệ từ summary tiếng Anh. Ch�
     python -m graph.cli DUONG_DAN.jsonl --model TEN_MODEL --limit 3 --dry-run
 
 Bỏ `--dry-run` để ghi PostgreSQL với `DATABASE_URL`. Dry run vẫn gửi nội dung đến endpoint LLM. JSONL gồm `id`, `title`, `source_url`, `summary`.
+
+Nạp file graph đã trích sẵn (tự áp dụng migration, nạp lại một bài sẽ thay các quan hệ cũ của bài đó):
+
+    python -m graph.load graph.jsonl
+
+## Đánh giá
+
+    python -m eval.graph.score --show
+
+20 bài MedlinePlus chọn ngẫu nhiên, 338 quan hệ đáp án (`eval/graph/gold.txt`). Qwen3.5-35B-A3B, gửi nguyên bài chưa cắt phần: precision 0,86, recall 0,568 trên 250 quan hệ.
+
+- Đáp án và phán quyết trong `judged.tsv` do một mô hình AI (Claude) gán, không có chuyên gia y tế kiểm tra.
+- 20 bài này cũng được dùng để tìm và sửa lỗi bộ lọc, nên số đo có thể lạc quan hơn trên bài mới.
+- So khớp tên theo từ chung nên có thể tính đúng một số cặp chỉ gần nghĩa.
 
 Kiểm thử: `python -m pytest tests/graph`. Test integration cần PostgreSQL, `TEST_DATABASE_URL` và psycopg; test tạo và xóa schema riêng.
