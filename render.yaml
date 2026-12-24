@@ -35,17 +35,18 @@ services:
     autoDeployTrigger: checksPass
     dockerfilePath: ./frontend/Dockerfile
     dockerContext: .
+    healthCheckPath: /health
     buildFilter:
       paths: [frontend/**]
     envVars:
       - key: PORT
         value: "8510"
-      - key: CHATBOT_API_URL
+      - key: CHATBOT_API_URL  # public URL: free services cannot receive private network traffic
         fromService: {type: web, name: vimed-backend, envVarKey: RENDER_EXTERNAL_URL}
       - key: API_KEY
         fromService: {type: web, name: vimed-backend, envVarKey: API_KEY}
-      - key: APP_USERNAME
-        value: admin
+      - key: APP_USERNAME  # private: 5 wrong passwords for this name pause new logins
+        sync: false
       - key: APP_PASSWORD
         sync: false
       - key: CHAINLIT_AUTH_SECRET
