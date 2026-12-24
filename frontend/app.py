@@ -1,3 +1,4 @@
+import hmac
 import os
 from uuid import uuid4
 import httpx
@@ -7,6 +8,16 @@ API_URL = os.getenv("CHATBOT_API_URL", "http://127.0.0.1:8508").rstrip("/")
 API_KEY = os.getenv("API_KEY", "")
 DEFAULT_WORKSPACE_ID = os.getenv("WORKSPACE_ID", "default")
 DISCLAIMER = "Thông tin chỉ mang tính tham khảo, không thay thế việc thăm khám hoặc tư vấn của bác sĩ. Nếu là tình huống cấp cứu, hãy gọi 115."
+
+APP_USERNAME = os.getenv("APP_USERNAME") or "admin"
+APP_PASSWORD = os.getenv("APP_PASSWORD", "")
+
+if APP_PASSWORD:  # Chainlit also needs CHAINLIT_AUTH_SECRET and refuses to start without it
+    @cl.password_auth_callback
+    def login(username: str, password: str):
+        name_ok = hmac.compare_digest(username.encode(), APP_USERNAME.encode())
+        password_ok = hmac.compare_digest(password.encode(), APP_PASSWORD.encode())
+        return cl.User(identifier=APP_USERNAME) if name_ok and password_ok else None
 
 async def api(method, path, **kwargs):
     headers = {"X-API-Key": API_KEY} if API_KEY else {}

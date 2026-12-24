@@ -32,7 +32,7 @@ Yêu cầu Docker và Docker Compose v2. Trên máy thiếu tài nguyên, thực
 
 `backend/app/config.py` đọc biến môi trường tiến trình. Compose truyền các biến được khai báo trong `docker-compose.yml`, sử dụng URL nội bộ `http://backend:8508` cho frontend và cố định cổng container qua lệnh khởi động. `HOST` và `PORT` có trong Settings nhưng lệnh Uvicorn trong Dockerfile dùng tham số cổng và địa chỉ riêng. `FRONTEND_HOST` và `FRONTEND_PORT` được đọc khi chạy `frontend/run.py` độc lập. `TEMPERATURE` dùng mặc định trong Compose hiện tại. Khi chạy backend độc lập, cần xuất biến môi trường trước khi khởi động.
 
-Chainlit gửi API key từ server đến backend. Hai cổng host chỉ bind loopback. Không triển khai công khai giao diện khi chưa có xác thực người dùng. Không nhập dữ liệu bệnh nhân. Nội dung câu hỏi và đoạn tài liệu dùng để embedding/rerank/chat có thể được gửi tới nhà cung cấp đã cấu hình. Route `web_search` gửi câu hỏi tới Tavily khi có khóa.
+Chainlit gửi API key từ server đến backend. Hai cổng host chỉ bind loopback. Đặt `APP_PASSWORD` và `CHAINLIT_AUTH_SECRET` để bật đăng nhập (một tài khoản dùng chung); để trống thì giao diện không có đăng nhập, không được mở công khai. Khi mở công khai cần thêm HTTPS. Không nhập dữ liệu bệnh nhân. Nội dung câu hỏi và đoạn tài liệu dùng để embedding/rerank/chat có thể được gửi tới nhà cung cấp đã cấu hình. Route `web_search` gửi câu hỏi tới Tavily khi có khóa.
 
 ## API
 

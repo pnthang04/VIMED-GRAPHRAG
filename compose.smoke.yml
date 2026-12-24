@@ -10,3 +10,7 @@ services:
       OPENROUTER_API_KEY: smoke-only
     depends_on:
       fake-openai: {condition: service_started}
+  frontend:
+    environment:
+      APP_PASSWORD: smoke-only
+      CHAINLIT_AUTH_SECRET: smoke-only-secret-that-is-at-least-32-bytes

@@ -30,6 +30,15 @@ def wait_for_frontend():
     raise RuntimeError("Frontend unavailable")
 
 
+def login(password):
+    request = Request("http://127.0.0.1:8510/login", data=f"username=admin&password={password}".encode())
+    try:
+        with urlopen(request, timeout=10) as response:
+            return response.status
+    except HTTPError as error:
+        return error.code
+
+
 def main():
     try:
         request("/api/v1/workspaces", authenticated=False)
@@ -62,6 +71,8 @@ def main():
     tokens = [json.loads(line[6:])["token"] for line in stream.splitlines() if line.startswith('data: {"token":')]
     assert "".join(tokens) == ANSWER
     wait_for_frontend()
+    assert login("wrong") == 401
+    assert login("smoke-only") == 200
     print("Compose smoke passed")
 
 
