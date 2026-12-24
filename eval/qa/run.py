@@ -3,12 +3,13 @@
 CHATBOT_API_URL=https://... API_KEY=... python -m eval.qa.run results.jsonl
 
 Asks the backend's retrieve endpoint every question twice, without and with the graph. Each call costs one
-embedding and one rerank request, and no chat model. What was found for each question goes to the given file.
+query rewrite, one embedding and one rerank request. What was found for each question goes to the given file.
 """
 import argparse
 import json
 import os
 import time
+import unicodedata
 from pathlib import Path
 
 import requests
@@ -40,6 +41,12 @@ def found(expected, answer):
     articles = [item["knowledge_id"] for item in answer["items"]]
     return {"rank": next((n for n, article in enumerate(articles, 1) if article in expected), None),
             "articles": articles, "score": answer["items"][0]["score"] if articles else 0, "facts": len(answer["facts"])}
+
+
+def without_diacritics(text):
+    """The way many people type Vietnamese: "Cúm lây thế nào?" becomes "Cum lay the nao?"."""
+    text = unicodedata.normalize("NFD", text.replace("đ", "d").replace("Đ", "D"))
+    return "".join(char for char in text if not unicodedata.combining(char))
 
 
 def reciprocal(row, mode):
@@ -76,6 +83,7 @@ def report(rows):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Compare plain retrieval with GraphRAG")
     parser.add_argument("results", help="file for the per-question results (JSONL)")
+    parser.add_argument("--no-diacritics", action="store_true", help="remove the Vietnamese diacritics from every question")
     args = parser.parse_args(argv)
     if not os.environ.get("CHATBOT_API_URL"):
         parser.error("set CHATBOT_API_URL to the backend's address")
@@ -83,6 +91,8 @@ def main(argv=None):
     endpoint = f"{url}/api/v1/workspaces/{os.environ.get('WORKSPACE_ID') or 'default'}/retrieve"
     headers = {"X-API-Key": os.environ.get("API_KEY", "").strip()}
     questions = [json.loads(line) for line in QUESTIONS.read_text(encoding="utf-8").splitlines()]
+    if args.no_diacritics:
+        questions = [question | {"question": without_diacritics(question["question"])} for question in questions]
     print(f"{len(questions) * len(MODES)} retrieve calls: {len(questions)} questions, without and with the graph", flush=True)
     call("GET", f"{url}/health")
     rows = []

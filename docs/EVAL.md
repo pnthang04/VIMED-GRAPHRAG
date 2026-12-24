@@ -1,6 +1,25 @@
 # Đánh giá truy xuất: RAG thường và GraphRAG
 
-Đo xem backend có tìm đúng bài viết cho câu hỏi hay không, khi tắt và khi bật graph. Chưa có số liệu vì chưa chạy lần nào. Phép đo này không chấm câu trả lời của mô hình chat.
+Đo xem backend có tìm đúng bài viết cho câu hỏi hay không, khi tắt và khi bật graph. Phép đo này không chấm câu trả lời của mô hình chat.
+
+## Kết quả
+
+Ngày 24/12/2026, kho 1.017 bài, graph phủ 296 bài. 60 câu có đáp án:
+
+| Luồng | Chế độ | hit@1 | hit@3 | hit@6 | mrr | all@6 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Tìm bằng câu hỏi gốc | RAG | 0,900 | 0,967 | 0,967 | 0,933 | 0,883 |
+| | GraphRAG | 0,917 | 0,967 | 0,967 | 0,942 | 0,850 |
+| **Viết lại câu hỏi (hiện tại)** | RAG | 0,967 | 0,983 | 1,000 | 0,978 | 0,917 |
+| | GraphRAG | 0,983 | 1,000 | 1,000 | 0,992 | 0,950 |
+| Hiện tại, câu gõ không dấu | RAG | 0,917 | 0,950 | 0,967 | 0,937 | 0,817 |
+| | GraphRAG | 0,917 | 0,967 | 0,983 | 0,942 | 0,800 |
+
+- **Viết lại câu hỏi là thay đổi có tác dụng rõ nhất.** Khi chỉ tìm bằng vector, câu gõ không dấu tăng từ 0,267 lên 0,900 hit@1. Trên 12 cặp câu hỏi nối tiếp thử riêng, hit@1 tăng từ 0,083 lên 0,833.
+- **Graph chưa chứng minh được là có ích.** Bật graph chỉ đổi thứ hạng của một câu ở luồng hiện tại, và graph mới phủ 296 trên 1.017 bài.
+- Trước khi có bước viết lại, full-text không khớp câu nào trong 66 câu, vì câu hỏi là tiếng Việt còn bài là tiếng Anh. Full-text được giữ cho tài liệu và FAQ tiếng Việt.
+- Bộ câu hỏi này cũng được dùng để chọn thiết kế, nên số đo lạc quan hơn so với câu hỏi mới.
+- Lượt đo chạy mã backend trên máy cá nhân với cơ sở dữ liệu thật, không đi qua máy chủ Render.
 
 ## Bộ câu hỏi
 
@@ -26,7 +45,7 @@ Câu hỏi và nhãn do một mô hình AI (Claude) viết, **không có chuyên
 
     python -m eval.qa.run ket_qua.jsonl
 
-Script gọi `/retrieve` hai lần cho mỗi câu, tổng cộng 132 lượt. Mỗi lượt tốn một lần embedding và một lần rerank, không gọi mô hình chat. Lượt đầu có thể chờ khoảng một phút để máy chủ miễn phí khởi động. Kết quả từng câu được ghi vào file đã cho.
+Script gọi `/retrieve` hai lần cho mỗi câu, tổng cộng 132 lượt. Mỗi lượt gọi mô hình chat một lần để viết lại câu hỏi, cộng một lần embedding và một lần rerank. Thêm `--no-diacritics` để đo với câu hỏi bỏ dấu. Lượt đầu có thể chờ khoảng một phút để máy chủ miễn phí khởi động. Kết quả từng câu được ghi vào file đã cho.
 
 ## Chỉ số
 

@@ -26,14 +26,14 @@ Nạp file graph đã trích sẵn (tự áp dụng migration; nạp lại một
 
 ## Dùng graph khi trả lời
 
-Route `hybrid` và `knowledge` dùng lại vector của câu hỏi, không gọi thêm mô hình (`backend/app/services/rag_service.py`):
+Route `hybrid` và `knowledge` dùng lại vector của câu tìm kiếm, không gọi thêm mô hình (`backend/app/services/rag_service.py`):
 
 1. Tìm 10 node gần câu hỏi nhất theo `graph_nodes.embedding` (cột do `002_node_embedding.sql` thêm). Node chưa có embedding bị bỏ qua.
 2. Lấy các quan hệ nối trực tiếp với những node đó, tối đa 50. Chỉ lấy quan hệ có `doc_id` trùng `id` của một bài trong bảng `knowledge` thuộc workspace đang hỏi, nên workspace không thấy dữ liệu của nhau.
 3. Đoạn văn của các bài này thành bảng xếp hạng thứ ba khi trộn kết quả (reciprocal rank fusion), trước bước rerank.
 4. Tối đa 8 quan hệ, kèm bằng chứng cắt ở 300 ký tự, được đưa vào prompt với số nguồn [n].
 
-Bài chưa có graph vẫn được tìm như bình thường. Khi chưa nạp graph hoặc thiếu cột embedding, backend bỏ qua bước này. Tắt bằng `GRAPH_ENABLED=false`. So sánh có và không có graph bằng `POST /api/v1/workspaces/{workspace_id}/retrieve` với `graph` là `true` hoặc `false`. Chưa đo xem graph có làm câu trả lời tốt hơn hay không.
+Bài chưa có graph vẫn được tìm như bình thường. Khi chưa nạp graph hoặc thiếu cột embedding, backend bỏ qua bước này. Tắt bằng `GRAPH_ENABLED=false`. So sánh có và không có graph bằng `POST /api/v1/workspaces/{workspace_id}/retrieve` với `graph` là `true` hoặc `false`. Kết quả so sánh: [EVAL.md](EVAL.md).
 
 ## Đánh giá
 
