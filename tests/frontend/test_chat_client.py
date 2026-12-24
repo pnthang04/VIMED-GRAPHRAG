@@ -151,33 +151,32 @@ def test_sources_are_numbered_and_only_web_links_are_clickable():
         {"title": "Thoát link", "source_url": "https://a.vn/> [x](javascript:alert(1))"},
         {"title": " ", "source_url": "http://a.vn/b_(c)"},
     ], "[1][2][3][4][5]")
-    assert text.splitlines() == [
-        "**Nguồn tham khảo**",
-        "",
-        "1. [Hen suyễn](<https://medlineplus.gov/asthma.html>)",
-        "2. Nội bộ",
-        "3. Mã độc",
-        "4. Thoát link",
-        "5. [Không có tiêu đề](<http://a.vn/b_(c)>)",
-    ]
+    assert text.split("\n\n") == ["**Nguồn tham khảo**", "  \n".join([
+        r"\[1\] [Hen suyễn](<https://medlineplus.gov/asthma.html>)",
+        r"\[2\] Nội bộ",
+        r"\[3\] Mã độc",
+        r"\[4\] Thoát link",
+        r"\[5\] [Không có tiêu đề](<http://a.vn/b_(c)>)",
+    ])]
     assert format_sources([], "[1]") == ""
 
 
 def test_only_cited_sources_are_listed_with_their_own_numbers():
     sources = [{"title": title, "source_url": None} for title in "ABC"]
-    assert format_sources(sources, "Ý một [1][3], số lạ [9].").splitlines()[2:] == ["1. A", "3. C"]
+    # not a Markdown list, which would show [2] and [3] as 1 and 2
+    assert format_sources(sources, "Ý một [2][3], số lạ [9].").split("\n\n")[1] == "\\[2\\] B  \n\\[3\\] C"
     assert format_sources(sources, "Nguồn hiện có không có thông tin này.") == ""
 
 
 def test_source_title_cannot_break_the_markdown():
     text = format_sources([{"title": "x](http://evil.vn)\n\n# <b>*Hen*", "source_url": "https://a.vn"}], "[1]")
-    assert text.splitlines()[2:] == [r"1. [x\]\(http\:\/\/evil\.vn\) \# \<b\>\*Hen\*](<https://a.vn>)"]
+    assert text.splitlines()[2:] == [r"\[1\] [x\]\(http\:\/\/evil\.vn\) \# \<b\>\*Hen\*](<https://a.vn>)"]
 
 
 def test_answer_ends_with_sources_then_disclaimer():
     sources = [{"title": "A", "source_url": None}]
     assert finish_answer("Trả lời [1]", True, sources).split("\n\n") == [
-        "Trả lời [1]", "**Nguồn tham khảo**", "1. A", f"_{DISCLAIMER}_",
+        "Trả lời [1]", "**Nguồn tham khảo**", r"\[1\] A", f"_{DISCLAIMER}_",
     ]
     assert finish_answer("Một phần", False, []).split("\n\n") == ["Một phần", f"**{INCOMPLETE}**", f"_{DISCLAIMER}_"]
 

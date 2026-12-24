@@ -109,8 +109,10 @@ def format_sources(sources, text) -> str:
         title = " ".join((source.get("title") or "").split()) or "Không có tiêu đề"
         title = re.sub(r"([!-/:-@\[-`{-~])", r"\\\1", title)
         url = source.get("source_url") or ""
-        lines.append(f"{number}. [{title}](<{url}>)" if re.fullmatch(r"https?://[^\s<>\\]+", url) else f"{number}. {title}")
-    return "**Nguồn tham khảo**\n\n" + "\n".join(lines) if lines else ""
+        if re.fullmatch(r"https?://[^\s<>\\]+", url):
+            title = f"[{title}](<{url}>)"
+        lines.append(rf"\[{number}\] {title}")  # Markdown would renumber "2." and "3." as 1 and 2
+    return "**Nguồn tham khảo**\n\n" + "  \n".join(lines) if lines else ""
 
 
 def finish_answer(text, complete, sources) -> str:
