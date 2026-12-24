@@ -13,14 +13,15 @@ from pathlib import Path
 from graph.schema import Entity, Relation
 from graph.store import store_graph
 
-MIGRATION = Path(__file__).parent / "migrations" / "001_graph.sql"
+MIGRATIONS = sorted((Path(__file__).parent / "migrations").glob("*.sql"))
 
 
 def load_graph(conn, lines):
     """Store every usable record in one transaction; return counts."""
     counts = {"articles": 0, "relations": 0, "skipped": 0}
     with conn.transaction():
-        conn.execute(MIGRATION.read_text(encoding="utf-8"))
+        for migration in MIGRATIONS:
+            conn.execute(migration.read_text(encoding="utf-8"))
         for line in lines:
             if not line.strip():
                 continue
@@ -44,7 +45,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     import psycopg
 
-    with psycopg.connect(os.environ["DATABASE_URL"]) as conn, open(args.data, encoding="utf-8") as lines:
+    # prepare_threshold: Neon's pooled address does not keep prepared statements
+    with psycopg.connect(os.environ["DATABASE_URL"], prepare_threshold=None) as conn, open(args.data, encoding="utf-8") as lines:
         print(json.dumps(load_graph(conn, lines)))
 
 
