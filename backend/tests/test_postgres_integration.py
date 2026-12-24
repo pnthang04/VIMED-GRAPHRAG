@@ -12,7 +12,7 @@ from psycopg.conninfo import make_conninfo
 from app.config import settings
 from app.database import postgres
 from app.main import app
-from app.services import upstream
+from app.services import rag_service, upstream
 
 pytestmark = pytest.mark.integration
 MIGRATIONS = sorted((Path(__file__).parents[2] / "graph" / "migrations").glob("*.sql"))
@@ -123,7 +123,8 @@ def test_workspace_and_vector_search(client, provider):
     assert {"title": "Cúm là gì?", "source_url": None} in answer["sources"] and len(answer["sources"]) == 2
 
 
-def test_graph_adds_facts_and_candidates_of_this_workspace_only(client, provider):
+def test_graph_adds_facts_and_candidates_of_this_workspace_only(client, provider, monkeypatch):
+    monkeypatch.setattr(rag_service, "CANDIDATE_LIMIT", 1)  # plain retrieval finds only the nearest passage
     for workspace in ("left", "right"):
         client.post("/api/v1/workspaces", json={"workspace_id": workspace})
     for migration in MIGRATIONS:
@@ -142,21 +143,21 @@ def test_graph_adds_facts_and_candidates_of_this_workspace_only(client, provider
     assert left["facts"] == [{
         "src": "asthma", "relation": "has_symptom", "dst": "wheezing", "evidence": "asthma causes wheezing",
         "knowledge_id": "asthma", "title": "Asthma", "source_url": "https://example.org/asthma"}]
-    assert [item["knowledge_id"] for item in left["items"]] == ["asthma", "nearest"]
+    assert [item["knowledge_id"] for item in left["items"]] == ["nearest", "asthma"]
     assert [fact["dst"] for fact in retrieve("right", True)["facts"]] == ["private finding"]
     plain = retrieve("left", False)
-    assert plain["facts"] == [] and [item["knowledge_id"] for item in plain["items"]] == ["nearest", "asthma"]
+    assert plain["facts"] == [] and [item["knowledge_id"] for item in plain["items"]] == ["nearest"]
 
     provider.clear()
     question = {"workspace_id": "left", "message": "Hen có triệu chứng gì?"}
     answer = client.post("/api/v1/chat", json=question).json()
     assert answer["answer"] == "Trả lời [1]"
-    assert answer["sources"] == [{"title": "Asthma", "source_url": "https://example.org/asthma"},
-                                 {"title": "Nearest", "source_url": "https://example.org/nearest"}]
+    assert answer["sources"] == [{"title": "Nearest", "source_url": "https://example.org/nearest"},
+                                 {"title": "Asthma", "source_url": "https://example.org/asthma"}]
     assert [name for name, _ in provider] == ["rewrite", "embeddings", "rerank", "completions"]
     assert provider[1][1]["input"] == [provider[2][1]["query"]] == ["search words"]
     prompt = provider[-1][1]["messages"][0]["content"]
-    assert '[1] asthma | has_symptom | wheezing | "asthma causes wheezing"' in prompt and "private" not in prompt
+    assert '[2] asthma | has_symptom | wheezing | "asthma causes wheezing"' in prompt and "private" not in prompt
 
     stream = client.post("/api/v1/chat/stream", json=question).text
     events = [line[7:] for line in stream.splitlines() if line.startswith("event: ")]
