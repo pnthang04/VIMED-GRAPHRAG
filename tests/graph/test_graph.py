@@ -111,6 +111,8 @@ def test_entity_with_missing_name_key_is_repaired():
 
     broken = '[{"name": "A", "type": "disease"}, {\n "B",\n "type": "symptom"}]'
     assert LLMOPENIEModel(FakeLLM([broken])).ner("A causes B") == {"A": "disease", "B": "symptom"}
+    stray = '[{"name": "A", "type": "disease"}, {\n "B",\n "name": "B",\n "type": "symptom"}]'
+    assert LLMOPENIEModel(FakeLLM([stray])).ner("A causes B") == {"A": "disease", "B": "symptom"}
 
 
 def test_object_missing_from_ner_needs_whole_words_in_passage():
@@ -159,7 +161,7 @@ def test_scorer_matches_one_to_one_and_reproduces_documented_numbers():
     other = {"src": "peripheral artery disease", "relation": "affects", "dst": "heart"}
     assert match(facts, [fever, fever, other]) == {0: 0}
     result = main()
-    assert (result["precision"], result["recall"], result["unjudged"]) == (0.857, 0.695, 0)
+    assert (result["precision"], result["recall"], result["unjudged"]) == (0.85, 0.713, 0)
 
 
 def test_schema_and_normalization():

@@ -56,11 +56,11 @@ The chat page is at <http://127.0.0.1:8510> and Swagger at <http://127.0.0.1:850
 
 The graph is ahead by only one or two questions out of 60, too few to call it better. The step that helped most was rewriting each question as an English search query: before it, GraphRAG reached 91.7% on the first row.
 
-**Relation extraction.** Scored on 20 randomly chosen MedlinePlus topics:
+**Relation extraction.** Scored on 20 randomly chosen MedlinePlus topics. Splitting long articles raised recall from 56.8% to 71.3%:
 
 | Precision | Recall | Extracted relations | Gold relations |
 |---:|---:|---:|---:|
-| 86.0% | 56.8% | 250 | 338 |
+| 85.0% | 71.3% | 373 | 338 |
 
 The questions and labels were written by an AI model and **no medical expert checked them**. The same sets were used to find bugs and choose the design, so the scores are optimistic for new questions. Nothing here grades the content of the answers.
 
@@ -91,7 +91,7 @@ flowchart LR
 
 | Articles | Passages | Relations | Articles in the graph |
 |---:|---:|---:|---:|
-| 1,017 | 2,364 | 3,435 | 296 |
+| 1,017 | 2,364 | 4,603 | 296 |
 
 The articles come from the [official MedlinePlus XML file](https://medlineplus.gov/xml.html) of 23 December 2026 and are not in this repository.
 

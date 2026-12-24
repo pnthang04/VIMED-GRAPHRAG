@@ -44,7 +44,7 @@ Bài chưa có graph vẫn được tìm như bình thường. Khi chưa nạp g
 | Cách trích | Quan hệ trích ra | Precision | Recall |
 |---|---|---|---|
 | Gửi nguyên bài | 250 | 0,860 | 0,568 |
-| Cắt bài dài thành từng phần (`predictions.jsonl`) | 370 | 0,857 | 0,695 |
+| Cắt bài dài thành từng phần (`predictions.jsonl`) | 373 | 0,850 | 0,713 |
 
 - Precision tính cả các quan hệ trùng nghĩa viết bằng tên khác nhau. Cắt phần làm một số triệu chứng của thể bệnh con bị gán cho bệnh chính.
 

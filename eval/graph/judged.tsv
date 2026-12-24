@@ -145,3 +145,39 @@ arteriovenousmalformations	arteriovenous malformations	affects	tissues	ok
 arteriovenousmalformations	arteriovenous malformations	affects	organs	wrong
 arteriovenousmalformations	arteriovenous malformations	has_symptom	symptoms	wrong
 arteriovenousmalformations	arteriovenous malformations	has_risk_factor	risk of bleeding	wrong
+growthdisorders	growth disorders	affects	bone	wrong
+growthdisorders	growth disorders	affects	tissues	wrong
+growthdisorders	growth disorders	has_risk_factor	too much	wrong
+growthdisorders	gigantism	is_a	disease	wrong
+growthdisorders	acromegaly	is_a	disease	wrong
+infectioncontrol	infections	has_risk_factor	spread	wrong
+infectioncontrol	infectious diseases	is_a	infections	wrong
+atherosclerosis	Mesenteric artery ischemia	has_symptom	plaque	wrong
+atherosclerosis	atherosclerosis	has_risk_factor	childhood	wrong
+atherosclerosis	atherosclerosis	has_symptom	thinking	wrong
+atherosclerosis	atherosclerosis	has_symptom	memory	wrong
+atherosclerosis	atherosclerosis	has_risk_factor	stress	wrong
+asthma	Allergic asthma	has_risk_factor	grass	ok
+asthma	Allergic asthma	has_risk_factor	trees	ok
+asthma	Allergic asthma	has_risk_factor	weeds	ok
+asthma	Allergic asthma	has_risk_factor	Waste	wrong
+asthma	Allergic asthma	has_risk_factor	cockroaches	ok
+asthma	Allergic asthma	has_risk_factor	mice	ok
+asthma	asthma	has_complication	inflamed	wrong
+asthma	asthma	has_symptom	airway inflammation	wrong
+asthma	asthma	has_symptom	narrowing of the airways	wrong
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	has_risk_factor	smoke	wrong
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	has_risk_factor	gene variants	ok
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	has_risk_factor	mutations	ok
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	has_risk_factor	SERPINA1 gene	ok
+alpha1antitrypsindeficiency	jaundice	affects	skin	ok
+alpha1antitrypsindeficiency	jaundice	affects	eyes	ok
+alpha1antitrypsindeficiency	alpha-1 antitrypsin deficiency	affects	lung	ok
+prescriptiondrugmisuse	prescription drug misuse	has_risk_factor	surgery	wrong
+healthcheckup	lifestyle	has_risk_factor	diseases	wrong
+healthcheckup	diet	has_risk_factor	diseases	wrong
+healthcheckup	exercise	has_risk_factor	diseases	wrong
+healthcheckup	alcohol	has_risk_factor	diseases	wrong
+healthcheckup	tobacco	has_risk_factor	diseases	wrong
+healthcheckup	substances	has_risk_factor	diseases	wrong
+arteriovenousmalformations	arteriovenous malformations	affects	Capillaries	wrong
