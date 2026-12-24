@@ -72,6 +72,9 @@ def provider(monkeypatch):
             return Response({"data": [{"index": i, "embedding": [1.0] + [0.0] * 1535} for i, _ in enumerate(json["input"])]})
         if url.endswith("/rerank"):
             return Response({"results": [{"index": i, "relevance_score": 1.0} for i in range(json["top_n"])]})
+        if not json.get("stream"):
+            calls[-1] = ("rewrite", json)
+            return Response({"choices": [{"message": {"content": "search words"}}]})
         return Response({"choices": [{"delta": {"content": "Trả lời [1]"}}]})
 
     monkeypatch.setattr(upstream.requests, "post", post)
@@ -150,7 +153,8 @@ def test_graph_adds_facts_and_candidates_of_this_workspace_only(client, provider
     assert answer["answer"] == "Trả lời [1]"
     assert answer["sources"] == [{"title": "Asthma", "source_url": "https://example.org/asthma"},
                                  {"title": "Nearest", "source_url": "https://example.org/nearest"}]
-    assert [name for name, _ in provider] == ["embeddings", "rerank", "completions"]
+    assert [name for name, _ in provider] == ["rewrite", "embeddings", "rerank", "completions"]
+    assert provider[1][1]["input"] == [provider[2][1]["query"]] == ["search words"]
     prompt = provider[-1][1]["messages"][0]["content"]
     assert '[1] asthma | has_symptom | wheezing | "asthma causes wheezing"' in prompt and "private" not in prompt
 

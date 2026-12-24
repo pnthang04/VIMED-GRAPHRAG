@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app.config import settings
 from app.main import app
 from app.routers import workspaces
-from app.services import chat_agent, langsmith, rag_service, upstream
+from app.services import chat_agent, langsmith, query_rewrite, rag_service, upstream
 
 KEY = "sk-secret"
 PASSAGE = {"source": "knowledge", "source_id": "flu", "position": 0, "title": "Flu",
@@ -43,6 +43,8 @@ def ask(monkeypatch):
     monkeypatch.setattr(workspaces, "ensure_workspace", lambda workspace_id: {"system_prompt": ""})
     monkeypatch.setattr(workspaces, "trace_request_duration", lambda *args: None)
     monkeypatch.setattr(chat_agent, "trace_token_usage", lambda *args, **kwargs: usage.append(args))
+    monkeypatch.setattr(query_rewrite, "trace_token_usage", lambda *args, **kwargs: None)
+    monkeypatch.setattr(query_rewrite, "OPENROUTER_API_KEY", KEY)
     monkeypatch.setattr(chat_agent, "OPENROUTER_API_KEY", KEY)
     monkeypatch.setattr(rag_service, "OPENROUTER_API_KEY", KEY)
     monkeypatch.setattr(rag_service, "embed_texts", lambda *args: [[1.0]])
@@ -51,7 +53,7 @@ def ask(monkeypatch):
         monkeypatch.setattr(rag_service, name, lambda *args: [])
     monkeypatch.setattr(rag_service, "_dense_chunks", lambda *args: [PASSAGE])
     monkeypatch.setattr(upstream.requests, "post", lambda url, **kwargs: Response(
-        {"results": [{"index": 0, "relevance_score": 0.9}]}))
+        {"results": [{"index": 0, "relevance_score": 0.9}], "choices": [{"message": {"content": "flu symptoms"}}]}))
     stream = TestClient(app).post("/api/v1/chat/stream", json={"workspace_id": "w1", "message": "Cúm là gì?"}).text
     assert "event: done" in stream and "event: error" not in stream
     return usage
@@ -82,8 +84,9 @@ def test_one_question_is_one_trace_with_its_steps(monkeypatch):
         ask(monkeypatch)
     names = {run["id"]: run["name"] for run in sent}
     assert [(run["name"], names.get(run.get("parent_run_id"))) for run in sent] == [
-        ("chat", None), ("retrieve", "chat"), ("rerank", "retrieve"), ("answer", "chat")]
-    chat, retrieve, _, answer = sent
+        ("chat", None), ("rewrite", "chat"), ("retrieve", "chat"), ("rerank", "retrieve"), ("answer", "chat")]
+    chat, rewrite, retrieve, _, answer = sent
+    assert rewrite["outputs"] == {"query": "flu symptoms"} and retrieve["inputs"]["search"] == "flu symptoms"
     assert chat["outputs"] == {"answer": "Có sốt [1]."}
     assert retrieve["outputs"]["documents"][0]["metadata"]["source_id"] == "flu"
     assert answer["outputs"]["usage_metadata"]["total_tokens"] == 100
