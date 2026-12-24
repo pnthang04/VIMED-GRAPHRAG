@@ -1,81 +1,143 @@
 # ViMed-GraphRAG
 
-ViMed là trợ lý hỏi đáp y khoa tiếng Việt đang phát triển. Người dùng có thể hỏi thông tin sức khỏe, quản lý nguồn tham khảo theo workspace và tra cứu tài liệu bằng PostgreSQL/pgvector.
+Trợ lý hỏi đáp y khoa tiếng Việt, trả lời dựa trên các bài chủ đề sức khỏe của MedlinePlus và một knowledge graph trích từ chính các bài đó. Câu trả lời dẫn link về bài gốc.
 
-Thông tin chỉ để tham khảo, không thay thế bác sĩ. Khi có dấu hiệu cấp cứu, gọi 115.
+**Thông tin chỉ để tham khảo, không thay thế bác sĩ. Khi có dấu hiệu cấp cứu, gọi 115.** Đây là dự án học tập, câu trả lời chưa được chuyên gia y tế kiểm định. Không nhập dữ liệu bệnh nhân.
 
-## Chạy ứng dụng
+## Kiến trúc
 
-Yêu cầu Docker và Docker Compose v2. Trên máy thiếu tài nguyên, thực hiện build và test trong CI.
+```mermaid
+flowchart LR
+    user([Người dùng]) --> chat[Trang chat<br/>Chainlit]
+    chat -->|API key, SSE| api[Backend<br/>FastAPI]
+    api --> search[Truy hồi<br/>vector + full-text + graph<br/>gộp hạng, rerank]
+    search <--> db[(PostgreSQL + pgvector<br/>bài viết, graph, hội thoại)]
+    api <--> llm[OpenRouter<br/>embedding, rerank, chat]
+    medline[MedlinePlus XML] --> load[Trích graph<br/>và nạp dữ liệu] --> db
+```
 
-1. Sao chép `.env.example` thành `.env` và điền mật khẩu cơ sở dữ liệu, API key nội bộ và API key nhà cung cấp mô hình. Mật khẩu DB dùng ký tự an toàn trong URL.
-2. Chạy `docker compose config --quiet` để kiểm tra cấu hình, sau đó chạy `docker compose up --build -d` từ thư mục gốc repo.
-3. Mở giao diện Chainlit tại http://127.0.0.1:8510. Backend tại http://127.0.0.1:8508, Swagger tại http://127.0.0.1:8508/docs.
-4. Dừng bằng `docker compose down`. Dữ liệu DB và tệp upload được lưu trong volume.
+Với mỗi câu hỏi, backend tìm các đoạn văn gần nghĩa bằng vector, tìm theo từ khóa bằng full-text, rồi lấy các nút graph gần câu hỏi nhất cùng quan hệ cách chúng một bước. Ba nguồn được gộp hạng và rerank trước khi đưa vào mô hình.
+
+## Tính năng
+
+- Hỏi bằng tiếng Việt trên nguồn tiếng Anh, câu trả lời hiện dần và dẫn link MedlinePlus.
+- Truy hồi kết hợp vector, full-text và knowledge graph. Tắt graph bằng `GRAPH_ENABLED=false`.
+- Quản lý tài liệu và FAQ theo workspace qua API. Nhận TXT/CSV UTF-8, PDF có text, DOCX, XLSX.
+- Đăng nhập trang chat, khóa API nội bộ, giới hạn số câu hỏi mỗi ngày và độ dài câu trả lời để chặn chi phí.
+- Pipeline trích thực thể và quan hệ từ văn bản y khoa, có lọc theo bằng chứng nguyên văn, xem [docs/GRAPH.md](docs/GRAPH.md).
+
+## Dữ liệu
+
+Kho bài gồm 1.017 chủ đề sức khỏe tiếng Anh của MedlinePlus, lấy từ [tệp XML chính thức](https://medlineplus.gov/xml.html) ngày 23/12/2026. Knowledge graph hiện mới phủ 296 bài, 721 bài còn lại sẽ trích sau. Tệp dữ liệu không nằm trong repo.
+
+> Source: MedlinePlus, National Library of Medicine. Thông tin lấy từ [MedlinePlus.gov](https://medlineplus.gov/).
+
+Câu ghi nguồn trên theo [hướng dẫn sử dụng nội dung của MedlinePlus](https://medlineplus.gov/about/using/usingcontent/). Phần summary của các trang chủ đề thuộc phạm vi công cộng; bách khoa A.D.A.M., chuyên khảo thuốc và phần lớn hình ảnh trên MedlinePlus thì có bản quyền và không được dùng ở đây. Bản tiếng Việt do mô hình sinh ra, National Library of Medicine không kiểm tra hay bảo trợ dự án này.
+
+## Chạy trên máy
+
+Cần Docker và Docker Compose v2.
+
+1. Sao chép `.env.example` thành `.env`. Điền `DB_PASSWORD` (chỉ dùng ký tự an toàn trong URL), `API_KEY` và `OPENROUTER_API_KEY`.
+2. Chạy từ thư mục gốc repo:
+
+       docker compose config --quiet
+       docker compose up --build -d
+
+3. Mở trang chat tại http://127.0.0.1:8510. Backend ở http://127.0.0.1:8508, Swagger ở http://127.0.0.1:8508/docs.
+4. Dừng bằng `docker compose down`. Dữ liệu và tệp tải lên được giữ trong volume.
+
+Không muốn build thì dùng image đã đóng gói: `docker compose pull` rồi `docker compose up -d --no-build`. Đặt `IMAGE_TAG=<mã commit>` để chạy một bản cụ thể. Nếu package trên GHCR ở chế độ riêng tư thì cần `docker login ghcr.io` trước.
+
+Container chạy bằng tài khoản `app`, không phải root. Nếu volume `uploads` được tạo từ bản cũ, cấp lại quyền một lần: `docker compose run --rm --user root backend chown -R app /app/uploads`.
+
+Compose không mở cổng PostgreSQL ra ngoài, nên `scripts/load_medline.py` dùng cho cơ sở dữ liệu truy cập được từ máy bạn như Neon. Với bản chạy trên máy, thêm tài liệu qua API.
+
+## Đưa lên mạng
+
+`render.yaml` khai báo sẵn hai dịch vụ miễn phí trên Render, cơ sở dữ liệu đặt ở Neon. Các bước, cách nạp dữ liệu, chi phí và lỗi thường gặp: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Cấu hình
 
 | Biến | Ý nghĩa |
 | --- | --- |
-| `DB_PASSWORD` | Mật khẩu PostgreSQL bắt buộc trong Compose |
-| `DATABASE_URL` | URL PostgreSQL khi chạy backend độc lập |
-| `API_KEY` | Khóa API nội bộ, truyền qua header `X-API-Key`; bỏ trống chỉ dùng cá nhân |
-| `WORKSPACE_ID` | Workspace mặc định của giao diện |
-| `CHATBOT_API_URL` | URL backend từ server Chainlit |
-| `OPENROUTER_BASE_URL`, `OPENROUTER_API_KEY` | Nhà cung cấp có API chat completions, embedding và rerank tương thích với các request của backend |
-| `CHAT_AGENT_MODEL_NAME`, `EMBEDDING_MODEL_NAME`, `RERANK_MODEL_NAME` | Tên mô hình chat, embedding 1536 chiều và reranker |
-| `TAVILY_API_KEY` | Tìm kiếm web y khoa tùy chọn khi route là `web_search` |
-| `CORS_ORIGINS` | Danh sách origin phân cách dấu phẩy, mặc định rỗng, bỏ qua `*` |
-| `MAX_UPLOAD_BYTES` | Giới hạn kích thước tệp, mặc định 10 MiB |
-| `UPLOAD_DIR` | Đọc ở `workspace_service.py`, Compose đặt `/app/uploads` |
-| `TEMPERATURE` | Nhiệt độ mô hình chat, mặc định `0.2` khi chạy backend độc lập |
+| `DB_PASSWORD` | Mật khẩu PostgreSQL, bắt buộc trong Compose |
+| `DATABASE_URL` | URL PostgreSQL khi chạy backend hoặc script ngoài Compose |
+| `API_KEY` | Khóa API nội bộ, gửi qua header `X-API-Key`. Chỉ bỏ trống khi dùng cá nhân |
+| `APP_USERNAME`, `APP_PASSWORD` | Tài khoản vào trang chat, tên mặc định `admin`. Mật khẩu trống nghĩa là không có đăng nhập. Khi mở công khai nên chọn tên khó đoán |
+| `CHAINLIT_AUTH_SECRET` | Bắt buộc khi có `APP_PASSWORD`, tạo bằng `chainlit create-secret` |
+| `WORKSPACE_ID` | Workspace mặc định của trang chat |
+| `CHATBOT_API_URL` | URL backend mà trang chat gọi, Compose và Render tự đặt |
+| `OPENROUTER_BASE_URL`, `OPENROUTER_API_KEY` | Nhà cung cấp mô hình, cần có API chat completions, embedding và rerank |
+| `CHAT_AGENT_MODEL_NAME`, `EMBEDDING_MODEL_NAME`, `RERANK_MODEL_NAME` | Tên mô hình chat, embedding 1536 chiều và rerank. Đổi embedding thì phải nạp lại dữ liệu |
+| `TEMPERATURE` | Nhiệt độ mô hình chat, mặc định `0.2` |
+| `CHAT_MAX_TOKENS` | Độ dài tối đa mỗi câu trả lời, mặc định 800 token |
+| `DAILY_CHAT_LIMIT` | Số câu hỏi mỗi ngày (UTC) cho cả ứng dụng, mặc định 100, `0` là không giới hạn. Render đặt 50 |
+| `GRAPH_ENABLED` | Dùng knowledge graph khi truy hồi, mặc định `true` |
+| `TAVILY_API_KEY` | Tìm kiếm web y khoa, chỉ dùng khi route là `web_search` |
+| `CORS_ORIGINS` | Danh sách origin phân cách bằng dấu phẩy, mặc định rỗng, bỏ qua `*` |
+| `MAX_UPLOAD_BYTES` | Kích thước tệp tối đa, mặc định 10 MiB |
+| `UPLOAD_DIR` | Thư mục lưu tệp tải lên, mặc định `uploads` cạnh ứng dụng |
+| `PORT` | Cổng trong container, mặc định 8508 cho backend và 8510 cho trang chat. Compose không đặt biến này |
 
-`backend/app/config.py` đọc biến môi trường tiến trình. Compose truyền các biến được khai báo trong `docker-compose.yml`, sử dụng URL nội bộ `http://backend:8508` cho frontend và cố định cổng container qua lệnh khởi động. `HOST` và `PORT` có trong Settings nhưng lệnh Uvicorn trong Dockerfile dùng tham số cổng và địa chỉ riêng. `FRONTEND_HOST` và `FRONTEND_PORT` được đọc khi chạy `frontend/run.py` độc lập. `TEMPERATURE` dùng mặc định trong Compose hiện tại. Khi chạy backend độc lập, cần xuất biến môi trường trước khi khởi động.
-
-Chainlit gửi API key từ server đến backend. Hai cổng host chỉ bind loopback. Đặt `APP_PASSWORD` và `CHAINLIT_AUTH_SECRET` để bật đăng nhập (một tài khoản dùng chung); để trống thì giao diện không có đăng nhập, không được mở công khai. Khi mở công khai cần thêm HTTPS. Không nhập dữ liệu bệnh nhân. Nội dung câu hỏi và đoạn tài liệu dùng để embedding/rerank/chat có thể được gửi tới nhà cung cấp đã cấu hình. Route `web_search` gửi câu hỏi tới Tavily khi có khóa.
+Backend đọc biến môi trường của tiến trình, không tự đọc `.env`. Compose lấy giá trị từ `.env` và truyền vào.
 
 ## API
 
-Các API phiên bản 1 yêu cầu header `X-API-Key` khi cấu hình `API_KEY`.
+Các đường dẫn `/api/v1` yêu cầu header `X-API-Key` khi có `API_KEY`.
 
 | Method và đường dẫn | Dữ liệu |
 | --- | --- |
-| GET `/health` | Kiểm tra tiến trình, không truy vấn DB hoặc mô hình |
+| GET `/health` | Kiểm tra tiến trình, không truy vấn cơ sở dữ liệu hay mô hình |
 | POST `/api/v1/workspaces` | JSON `{"workspace_id":"demo"}` |
 | GET `/api/v1/workspaces` | Danh sách workspace |
 | POST `/api/v1/workspaces/demo/knowledge` | JSON `{"type":"text","title":"Ví dụ","content":"Tài liệu minh họa"}` hoặc multipart `type=document`, `title`, `file` |
 | GET `/api/v1/workspaces/demo/knowledge` | Danh sách và trạng thái nạp |
 | POST `/api/v1/chat` | JSON `{"workspace_id":"demo","message":"Tài liệu nói gì?","route":"knowledge"}` |
-| POST `/api/v1/chat/stream` | Cùng JSON, trả SSE gồm `purpose`, `route`, `token`, `done` hoặc `error` |
+| POST `/api/v1/chat/stream` | Cùng JSON, trả về SSE |
 
-Router còn cung cấp API FAQ (`/api/v1/workspaces/{workspace_id}/faqs`), cấu hình (`/config`), hội thoại (`/conversations`) và câu hỏi gợi ý (`/recommend-keywords`) dưới cùng đường dẫn workspace. Xem Swagger để biết các method và schema. Tệp hỗ trợ gồm TXT/CSV UTF-8, PDF có text, DOCX, XLSX. Tệp tài liệu được xử lý nền, kiểm tra trạng thái `ready` trước khi hỏi. Route `auto` mặc định dùng `hybrid`, kết hợp FAQ và tài liệu. Có thể chọn `chat`, `faq`, `knowledge`, `hybrid` hoặc `web_search`. Giao diện Chainlit hiện gửi tin nhắn tới `/api/v1/chat`; quản lý dữ liệu workspace qua API.
+Tệp tải lên được xử lý nền, đợi trạng thái `ready` rồi mới hỏi. Route mặc định là `hybrid`, kết hợp FAQ và tài liệu; có thể chọn `chat`, `faq`, `knowledge`, `hybrid` hoặc `web_search`. FAQ, cấu hình, hội thoại và câu hỏi gợi ý có API riêng, xem Swagger.
 
-## Kiểm thử
+## Kiểm thử và CI
 
-Workflow [CI](.github/workflows/ci.yml) chạy trên push mọi nhánh và pull request, gồm các job trên Ubuntu. Push mới trên một nhánh sẽ hủy lần chạy cũ của nhánh đó, trừ main:
+[CI](.github/workflows/ci.yml) chạy khi push mọi nhánh và khi mở pull request:
 
-- `backend` cài phụ thuộc backend trên Python 3.11, chạy Ruff cho `backend`, `frontend`, `ci`, chạy pytest offline kiểm tra bảo vệ API, CORS và upload, rồi chạy integration với PostgreSQL 16/pgvector 0.8.1 để kiểm tra nạp văn bản, truy xuất vector và cách ly dữ liệu giữa workspace. Job này cũng chạy `tests/graph` với PostgreSQL.
-- `smoke` build hai image Dockerfile (có cache), khởi động stack với `compose.smoke.yml` và chạy `ci/smoke.py`. Script kiểm tra từ chối request thiếu API key, tạo workspace, upload TXT tự tạo, chờ `ready`, truy xuất tài liệu, chat thường, các token SSE và HTTP trang chủ Chainlit. `ci/fake_openai.py` mô phỏng embedding, rerank và chat, kiểm tra dấu nhận biết của tài liệu trong ngữ cảnh. Smoke sử dụng dữ liệu giả lập và khóa dành riêng cho CI.
-- `publish` chỉ chạy trên main sau khi hai job trên thành công: đẩy image backend và frontend lên GHCR với tag `latest` và mã commit.
+- `backend`: Ruff, test không cần cơ sở dữ liệu, test tích hợp với PostgreSQL 16 và pgvector 0.8.1, rồi toàn bộ test trong `tests/`.
+- `smoke`: build hai image, chạy cả stack với giới hạn 512 MB mỗi dịch vụ như máy chủ miễn phí. `ci/smoke.py` kiểm tra khóa API, tải lên và truy xuất tài liệu, chat, stream và đăng nhập. Mô hình được giả lập bằng `ci/fake_openai.py`.
+- `publish`: chỉ trên `main`, sau khi hai job trên xanh, đẩy image lên GHCR với tag `latest` và mã commit.
 
-Chưa có bước tự triển khai lên máy chủ. Trên máy có Docker, cập nhật bằng image đã đóng gói thay vì build:
+Chạy trên máy đã có thư viện:
 
-    docker compose pull
-    docker compose up -d --no-build
+    python -m pytest tests
 
-Đặt `IMAGE_TAG=<mã commit>` để chạy hoặc quay lại một bản cụ thể. Nếu package trên GHCR ở chế độ riêng tư thì cần `docker login ghcr.io` trước.
+Test của backend chạy từ thư mục `backend`: `python -m pytest tests -m "not integration"`. Test tích hợp cần PostgreSQL dùng riêng cho kiểm thử và biến `TEST_DATABASE_URL`.
 
-Kiểm tra HTTP frontend chưa bao gồm thao tác hội thoại trên trình duyệt. CI hiện chưa đánh giá độ chính xác y khoa hoặc chạy với nhà cung cấp mô hình thật.
+CI không gọi mô hình thật, không thao tác trên trình duyệt và không đánh giá độ chính xác y khoa.
 
-Trên môi trường đã có thư viện, chạy `python -m pytest tests -m "not integration"` từ thư mục backend. Test integration yêu cầu PostgreSQL dùng cho kiểm thử và biến `TEST_DATABASE_URL`; chạy `python -m pytest tests -m integration`. CI smoke sử dụng `compose.smoke.yml` và `ci/smoke.py`.
+## Đánh giá
 
-## Hiện trạng và hạn chế
+**Trích knowledge graph.** Trên 20 bài MedlinePlus chọn ngẫu nhiên với 338 quan hệ đáp án, Qwen3.5-35B-A3B đạt precision 0,86 và recall 0,568 (250 quan hệ trích được, gửi nguyên bài chưa cắt phần). Hai điều cần biết khi đọc số này:
 
-- Chưa xác nhận chất lượng câu trả lời y khoa, độ chính xác nguồn hoặc đánh giá lâm sàng. Dữ liệu smoke là ví dụ minh họa kỹ thuật.
-- Đã có trích xuất và nạp knowledge graph ([docs/GRAPH.md](docs/GRAPH.md)) nhưng backend chưa dùng graph để trả lời. Kiểm chứng, huấn luyện và đánh giá câu trả lời ở đợt sau. Mã nghiên cứu lưu tại [research/](research/README.md), chưa chạy được độc lập.
-- Chưa có OCR cho PDF scan, phân quyền từng người dùng, hay kiểm chứng nguồn tự động. Workspace tách dữ liệu truy xuất nhưng một API key có quyền toàn bộ workspace.
-- Docker build, test tích hợp và smoke chỉ chạy trong CI, chưa chạy trên máy phát triển.
+- Đáp án và phán quyết do một mô hình AI gán nhãn, không có bác sĩ hay chuyên gia y tế kiểm tra.
+- 20 bài này cũng được dùng để tìm và sửa lỗi trích xuất, nên kết quả lạc quan hơn so với bài mới.
+
+Chi tiết ở [docs/GRAPH.md](docs/GRAPH.md).
+
+**Chất lượng câu trả lời.** Chưa có số liệu, kể cả so sánh RAG với GraphRAG. Cách đo và kết quả khi có: [docs/EVAL.md](docs/EVAL.md).
+
+## Giới hạn
+
+- Chưa có đánh giá lâm sàng. Câu trả lời có thể sai dù có dẫn nguồn, cần đọc lại bài gốc.
+- Graph mới phủ 296 trên 1.017 bài, và recall ở trên cho thấy nhiều quan hệ còn bị bỏ sót.
+- Trang chat dùng một tài khoản chung, chưa phân quyền từng người. Workspace tách dữ liệu truy hồi nhưng một API key có quyền trên mọi workspace.
+- Chưa đọc được PDF scan (không có OCR).
+- Chưa build image hay chạy stack trên máy phát triển, chỉ chạy trong CI.
+
+**Quyền riêng tư.** Câu hỏi và đoạn tài liệu được gửi tới nhà cung cấp mô hình đã cấu hình; route `web_search` gửi câu hỏi tới Tavily. Hội thoại được lưu trong cơ sở dữ liệu. Không nhập dữ liệu bệnh nhân. Trong Compose, hai cổng chỉ mở trên máy cục bộ; muốn mở công khai phải có `APP_PASSWORD`, `API_KEY` và HTTPS.
 
 ## Nguồn gốc mã
 
-Backend và frontend được chuyển từ dự án chatbot APIChatbotLang của nhóm, sửa cho miền y khoa. Mã và dữ liệu nguồn tại `_source/` được giữ ngoài Git. `research/` lưu mã, notebook, script và trainer từ giai đoạn nghiên cứu cũ, chưa tích hợp vào ứng dụng và chưa xác nhận chạy lại được. Các thành phần liên quan GFM-RAG cần xác nhận nguồn gốc và giấy phép trước khi phân phối lại.
+- Backend và frontend được chuyển từ APIChatbotLang, dự án chatbot của nhóm, và sửa cho miền y khoa. Mã và dữ liệu nguồn tại `_source/` được giữ ngoài Git.
+- `graph/openie.py` chuyển thể từ GFM-RAG (Apache-2.0), danh sách tệp ở [NOTICE.md](NOTICE.md).
+- [research/](research/README.md) lưu mã và notebook của giai đoạn nghiên cứu cũ, không nằm trong ứng dụng và chưa xác nhận chạy lại được. Các phần liên quan GFM-RAG trong đó cần xác nhận nguồn gốc và giấy phép trước khi phân phối lại.
+- Repo chưa có tệp giấy phép cho phần mã còn lại.

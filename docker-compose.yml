@@ -22,6 +22,8 @@ services:
       CHAT_AGENT_MODEL_NAME: ${CHAT_AGENT_MODEL_NAME:-deepseek/deepseek-v4-flash}
       EMBEDDING_MODEL_NAME: ${EMBEDDING_MODEL_NAME:-qwen/qwen3-embedding-8b}
       RERANK_MODEL_NAME: ${RERANK_MODEL_NAME:-qwen/qwen3-reranker-8b}
+      TEMPERATURE: ${TEMPERATURE:-0.2}
+      GRAPH_ENABLED: ${GRAPH_ENABLED:-true}
       CHAT_MAX_TOKENS: ${CHAT_MAX_TOKENS:-800}
       DAILY_CHAT_LIMIT: ${DAILY_CHAT_LIMIT:-100}
       TAVILY_API_KEY: ${TAVILY_API_KEY:-}
@@ -47,8 +49,6 @@ services:
       APP_USERNAME: ${APP_USERNAME:-admin}
       APP_PASSWORD: ${APP_PASSWORD:-}
       CHAINLIT_AUTH_SECRET: ${CHAINLIT_AUTH_SECRET:-}
-      FRONTEND_HOST: 0.0.0.0
-      FRONTEND_PORT: "8510"
     depends_on:
       backend: {condition: service_healthy}
     ports: ["127.0.0.1:8510:8510"]
