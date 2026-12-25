@@ -1,0 +1,74 @@
+# Sổ quyết định
+
+Ghi vì sao dự án làm như hiện tại, kể cả những thử nghiệm không thành công. Quy trình ở [AGENTS.md](../AGENTS.md), cách đo ở [EVAL.md](EVAL.md) và [GRAPH.md](GRAPH.md).
+
+Mỗi mục gồm: vấn đề, lựa chọn và lý do, bằng chứng, cái giá phải trả, khi nào xem lại. Mục mới thêm lên đầu.
+
+## 7. Dùng thước đo công khai trước khi làm lớn hơn
+
+*25/12/2026, đang làm*
+
+- **Vấn đề:** các bộ câu hỏi hiện có do AI soạn từ chính bài trong kho. Trên 45 câu mới, RAG và GraphRAG đều tìm được đáp án ở 45/45 câu, nên bộ này không còn phân biệt được cách nào tốt hơn. Chưa có phép đo nào chấm câu trả lời.
+- **Chọn:** [LiveQA-Med](https://github.com/abachaa/LiveQA_MedicalTask_TREC2017), câu hỏi thật của người dân gửi Thư viện Y khoa Quốc gia Mỹ, đáp án được chuyên gia y tế duyệt, giấy phép CC BY 4.0. Chấm cả câu trả lời.
+- **Cách khác:** soạn thêm câu hỏi thì nhanh hơn nhưng lặp lại đúng điểm yếu trên. Đề thi trắc nghiệm y khoa đo kiến thức của mô hình, không giống câu hỏi của người bệnh.
+- **Cái giá:** câu hỏi bằng tiếng Anh nên phải dịch, và bản dịch có thể làm sai ý. Một số câu nằm ngoài phạm vi kho.
+- **Xem lại khi:** tìm được bộ câu hỏi thật bằng tiếng Việt có chuyên gia duyệt và giấy phép rõ ràng.
+
+## 6. Chưa đưa graph từ bài đầy đủ lên app
+
+*25/12/2026*
+
+- **Vấn đề:** đã trích 19.551 quan hệ từ 666 bài đầy đủ của CDC và NIH, cần quyết định có dùng hay không.
+- **Chọn:** gỡ phần đã nạp thử, giữ graph từ 1.017 bài tóm tắt.
+- **Bằng chứng:** trong 60 quan hệ chọn ngẫu nhiên, 39 đúng, 6 tạm chấp nhận, 15 sai hoặc vô nghĩa, ví dụ bệnh tả có yếu tố nguy cơ là "nước sạch". Một mô hình AI (Claude) chấm, không phải chuyên gia y tế. Chưa đo ảnh hưởng tới truy xuất.
+- **Cái giá:** bài đầy đủ chỉ được tìm bằng vector và full-text.
+- **Xem lại khi:** đã lọc quan hệ sai, gộp các tên khác nhau của cùng một bệnh theo từ điển y khoa chuẩn, và chấm lại trên mẫu khác.
+
+## 5. Graph chỉ bổ sung, không thay chỗ đoạn văn nào
+
+*24/12/2026*
+
+- **Vấn đề:** khi đoạn văn từ graph là bảng xếp hạng thứ ba, chúng đẩy đoạn chứa đáp án ra khỏi danh sách. Câu về tầm soát ung thư gan ở người xơ gan bị trả lời là "không có thông tin" dù nguồn có ghi.
+- **Chọn:** giữ nguyên 15 đoạn từ vector và full-text, graph thêm tối đa 3 đoạn.
+- **Bằng chứng:** trên 36 câu, đổi 3 trong 10 chỗ cho graph vẫn mất đáp án của một câu; thêm 3 đoạn thì không mất câu nào. Đọc 15 đoạn thay vì 10 cứu thêm một câu. Cấu hình này sau đó đạt 45/45 trên bộ câu hỏi mới.
+- **Cái giá:** mỗi câu tốn khoảng 0,0014 USD, trước đó khoảng 0,0008 USD.
+- **Xem lại khi:** graph chứng minh được là giúp tìm tốt hơn, hoặc cần giảm chi phí.
+
+## 4. Thêm bài đầy đủ của CDC và NIH
+
+*24/12/2026*
+
+- **Vấn đề:** bài tóm tắt của MedlinePlus thiếu chi tiết như ngưỡng xét nghiệm, tên thuốc, khoảng cách giữa hai lần khám.
+- **Chọn:** thêm 666 bài đầy đủ về 90 bệnh thường gặp. Phần chữ thuộc phạm vi công cộng, cùng ngôn ngữ và cùng đối tượng người đọc với kho cũ.
+- **Bằng chứng:** tỷ lệ tìm được đoạn ghi rõ đáp án tăng từ 0,361 lên 0,972 (RAG, 36 câu). Câu hỏi soạn từ chính các bài này nên số đo cho biết kho đã phủ chỗ thiếu, không phải tỷ lệ đúng nói chung.
+- **Cái giá:** cơ sở dữ liệu tăng từ 192 lên 256 MB trong khi gói miễn phí có 512 MB. Nguồn vẫn theo thực hành y khoa của Mỹ.
+- **Xem lại khi:** có nguồn tiếng Việt chính thống được phép sử dụng.
+
+## 3. Trích graph theo từng phần của bài
+
+*24/12/2026*
+
+- **Vấn đề:** gửi nguyên bài dài cho mô hình thì bỏ sót nhiều quan hệ.
+- **Chọn:** cắt bài thành các phần khoảng 1.500 ký tự, trích từng phần rồi gộp.
+- **Bằng chứng:** trên 20 bài có đáp án, recall tăng từ 0,568 lên 0,713, precision gần như giữ nguyên (0,860 và 0,850).
+- **Cái giá:** tốn nhiều giờ GPU hơn, và một số triệu chứng của thể bệnh con bị gán cho bệnh chính.
+- **Xem lại khi:** đổi mô hình trích.
+
+## 2. Viết lại câu hỏi thành câu tìm kiếm tiếng Anh
+
+*24/12/2026*
+
+- **Vấn đề:** câu hỏi là tiếng Việt, có khi gõ không dấu hoặc nối tiếp câu trước, còn bài viết là tiếng Anh.
+- **Chọn:** một lượt gọi mô hình nhỏ để viết lại câu hỏi trước khi tìm. Dịch toàn bộ kho sang tiếng Việt thì tốn hơn và có thể dịch sai nội dung y khoa.
+- **Bằng chứng:** khi chỉ tìm bằng vector, câu gõ không dấu tăng từ 0,267 lên 0,900 hit@1. Trên 12 cặp câu hỏi nối tiếp, hit@1 tăng từ 0,083 lên 0,833.
+- **Cái giá:** thêm một lượt gọi mô hình. Viết lại sai thì tìm sai: "nhuoc thi" từng bị hiểu thành bệnh nhược cơ.
+- **Xem lại khi:** có mô hình embedding hiểu tốt tiếng Việt không dấu.
+
+## 1. Một PostgreSQL cho mọi thứ
+
+*Tháng 12/2026*
+
+- **Vấn đề:** cần lưu bài viết, vector, graph, hội thoại và chi phí trên hạ tầng miễn phí.
+- **Chọn:** PostgreSQL với pgvector. Graph chỉ cần đi một bước từ nút gần câu hỏi nhất, bảng thường làm được, nên chưa cần thêm một graph database để vận hành.
+- **Cái giá:** truy vấn đi nhiều bước trên graph sẽ khó viết và có thể chậm hơn.
+- **Xem lại khi:** cần đi nhiều bước trên graph, hoặc dữ liệu vượt gói miễn phí.
