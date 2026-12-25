@@ -13,7 +13,7 @@ Mẫu đầy đủ nằm ở [`.env.example`](../.env.example).
 | `CHATBOT_API_URL` | URL backend mà trang chat gọi, Compose và Render tự đặt |
 | `OPENROUTER_BASE_URL`, `OPENROUTER_API_KEY` | Nhà cung cấp mô hình, cần có API chat completions, embedding và rerank |
 | `CHAT_AGENT_MODEL_NAME`, `EMBEDDING_MODEL_NAME`, `RERANK_MODEL_NAME` | Tên mô hình chat, embedding 1536 chiều và rerank. Đổi embedding thì phải nạp lại dữ liệu |
-| `TEMPERATURE` | Nhiệt độ mô hình chat, mặc định `0.2` |
+| `TEMPERATURE` | Nhiệt độ mô hình chat, mặc định `0` |
 | `CHAT_MAX_TOKENS` | Độ dài tối đa mỗi câu trả lời, mặc định 800 token |
 | `DAILY_CHAT_LIMIT` | Số câu hỏi mỗi ngày (UTC) cho cả ứng dụng, mặc định 100, `0` là không giới hạn. Render đặt 50 |
 | `GRAPH_ENABLED` | Dùng knowledge graph khi truy hồi, mặc định `true` |

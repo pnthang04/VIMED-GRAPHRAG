@@ -4,6 +4,17 @@ Ghi vì sao dự án làm như hiện tại, kể cả những thử nghiệm kh
 
 Mỗi mục gồm: vấn đề, lựa chọn và lý do, bằng chứng, cái giá phải trả, khi nào xem lại. Mục mới thêm lên đầu.
 
+## 11. Lời khuyên cấp cứu nằm trong code, không giao cho mô hình
+
+*25/12/2026*
+
+- **Vấn đề:** khi thử với nhãn thuốc FDA, 3 trên 8 câu hỏi về ngộ độc không được khuyên đi cấp cứu, và có câu lấy cách xử trí quá liều của thuốc này để nói về chất khác. Một số câu đưa số chống độc của Mỹ, có sẵn trong bài của MedlinePlus.
+- **Chọn:** `emergency.py` nhận ra câu hỏi về ngộ độc, uống nhầm, quá liều và luôn in lời khuyên gọi 115 trước câu trả lời, kể cả khi mô hình lỗi. Với loại câu này, nhãn FDA bị bỏ khỏi nguồn. Số điện thoại Mỹ bị thay trước khi đưa nguồn cho mô hình. Bỏ luôn mục "Overdose" khi chuyển nhãn thành bài. `TEMPERATURE` giảm từ 0,2 xuống 0 để cùng một câu hỏi ít bị trả lời khác nhau.
+- **Cách khác:** chỉ dặn trong prompt. Đã thử ba bản: có bản đạt 8 trên 8, bản sau đổi vài chữ thì còn 6 trên 8, và nhãn acitretin vẫn bị dùng cho vitamin A.
+- **Bằng chứng:** 8 trên 8 câu ngộ độc có lời khuyên ở đầu, không báo nhầm câu nào trong 147 câu hỏi thường của `eval/qa`. Trong 23.499 đoạn, cả 264 chỗ khớp mẫu số điện thoại đều là số thật. 8 câu ngộ độc do AI soạn, 16 câu còn lại lấy từ [MedInfo 2019](https://github.com/abachaa/Medication_QA_MedInfo2019) (CC BY 4.0) và dịch sang tiếng Việt. Bộ này dùng để chỉnh, không phải để báo cáo.
+- **Cái giá:** câu hỏi chung về ngộ độc cũng hiện lời khuyên. App không còn trả lời được thuốc nào hóa giải heparin, vì thông tin nằm trong mục Overdose. Cách nói chưa có trong mẫu sẽ bị bỏ sót.
+- **Xem lại khi:** gặp câu hỏi thật bị bỏ sót hoặc báo nhầm.
+
 ## 10. Tìm kỹ hơn trong chỉ mục vector
 
 *25/12/2026*
@@ -27,7 +38,7 @@ Mỗi mục gồm: vấn đề, lựa chọn và lý do, bằng chứng, cái gi
 - **Hai câu sai mới:** câu về uống quá liều sắt được trả lời bằng cách xử trí quá liều Exjade, một thuốc thải sắt, và mất lời khuyên đi cấp cứu. Câu này do nhãn thuốc gây ra và có thể gây hại. Câu về viêm màng bồ đào bị nhầm với glôcôm từ một trang của NEI, không phải do nhãn thuốc. Chênh 2 câu sai còn trong mức dao động, nhưng không đổi điều kiện sau khi đã biết kết quả.
 - **Cái giá:** mỗi mục chỉ giữ khoảng 500 từ đầu, nên thiếu chi tiết nằm sâu trong nhãn. Số đoạn về thuốc nhiều hơn hẳn số đoạn về bệnh, có thể lấn chỗ khi tìm. Chưa có thuốc không kê đơn. Nhãn viết cho nhân viên y tế và theo quy định của Mỹ.
 - **Điều kiện giữ, chốt trước khi đo:** số câu đúng của LiveQA tăng, số câu sai không tăng, và bộ 45 câu về bệnh không kém đi.
-- **Xem lại khi:** nhãn của một thuốc không còn bị dùng để trả lời cho chất hoặc thuốc khác. Tìm cách sửa trên bộ train của LiveQA, rồi mới đo lại bộ test.
+- **Xem lại khi:** nhãn của một thuốc không còn bị dùng để trả lời cho chất hoặc thuốc khác. Tìm cách sửa trên bộ câu hỏi khác, rồi mới đo lại LiveQA.
 
 ## 8. Nén vector còn một nửa để có chỗ thêm tài liệu
 

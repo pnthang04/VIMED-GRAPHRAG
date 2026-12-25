@@ -8,6 +8,7 @@ from app.config import settings
 from app.main import app
 from app.routers import workspaces
 from app.services import chat_agent, upstream
+from app.services.emergency import ADVICE
 
 KEY = "sk-secret"
 QUESTION = {"workspace_id": "w1", "message": "Cúm là gì?", "route": "chat"}
@@ -79,16 +80,88 @@ def test_context_numbers_each_article_once():
 
 
 def test_prompt_asks_for_citations_only_with_sources(monkeypatch):
-    passage = {"source": "knowledge", "source_id": "flu", "title": "Flu", "source_url": None, "content": "text"}
+    passage = {"source": "knowledge", "source_id": "amlodipine", "title": "Amlodipine FDA label",
+               "source_url": None, "content": "text"}
     found = [passage]
-    monkeypatch.setattr(chat_agent, "search_query", lambda *args: "flu")
+    monkeypatch.setattr(chat_agent, "search_query", lambda *args: "amlodipine side effects")
     monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: (found, []))
     service = chat_agent.ChatAgentService()
-    messages, sources = service.messages("w1", "", "Cúm là gì?", None, "hybrid", None)
+    question = "Norvasc có tác dụng phụ gì?"
+    grounding_rule = "Chỉ nêu thông tin y khoa có trong nguồn, không bổ sung từ kiến thức riêng dù biết là đúng."
+    unsupported_rule = "không tự trả lời có hoặc không, không khẳng định là an toàn"
+    messages, sources = service.messages("w1", "", question, None, "hybrid", None)
     assert chat_agent.CITE_PROMPT in messages[0]["content"] and len(sources) == 1
+    assert grounding_rule in messages[0]["content"]
+    assert unsupported_rule in messages[0]["content"]
+    assert "Không nêu số điện thoại nước ngoài" in messages[0]["content"]
+    assert "để trả lời về thuốc khác hoặc chất khác" in messages[0]["content"]
+    assert "Tên hoạt chất và tên thương mại của cùng một thuốc\nđược tính là một." in messages[0]["content"]
+    assert "[1] Amlodipine FDA label\ntext" in messages[0]["content"]
     found.clear()
-    messages, sources = service.messages("w1", "", "Cúm là gì?", None, "hybrid", None)
+    messages, sources = service.messages("w1", "", question, None, "hybrid", None)
     assert chat_agent.NO_SOURCE_PROMPT in messages[0]["content"] and sources == []
+    assert unsupported_rule in messages[0]["content"]
+
+
+@pytest.mark.parametrize(("question", "search", "poisoning"), [
+    ("Uống quá nhiều viên sắt", "iron tablets", True),
+    ("Bây giờ phải làm sao?", "iron tablet overdose", True),
+    ("Tác dụng phụ của viên sắt là gì?", "iron tablet side effects", False),
+])
+def test_filters_fda_labels_only_for_poisoning(monkeypatch, question, search, poisoning):
+    label = {"source": "knowledge", "source_id": "label", "title": "Example FDA label",
+             "source_url": None, "content": "label passage"}
+    article = {"source": "knowledge", "source_id": "iron", "title": "Iron tablets",
+               "source_url": None, "content": "patient article"}
+    fact = label | {"src": "iron", "relation": "example", "dst": "symptom", "evidence": "label fact"}
+    monkeypatch.setattr(chat_agent, "search_query", lambda *args: search)
+    monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: ([label, article], [fact]))
+
+    messages, sources = chat_agent.ChatAgentService().messages("w1", "", question, None, "hybrid", None)
+    system = messages[0]["content"]
+
+    assert ("label passage" in system) == (not poisoning)
+    assert ("label fact" in system) == (not poisoning)
+    assert ("Đã hiển thị lời khuyên gọi 115. Không lặp lại." in system) == poisoning
+    assert [source["title"] for source in sources] == (
+        ["Iron tablets"] if poisoning else ["Example FDA label", "Iron tablets"])
+    number = 1 if poisoning else 2
+    assert f"[{number}] Iron tablets\npatient article" in system
+
+
+@pytest.mark.parametrize("route", ["auto", "chat", "faq", "knowledge", "web_search", "hybrid"])
+def test_poisoning_advice_is_first_token_even_when_the_model_fails(monkeypatch, route):
+    monkeypatch.setattr(chat_agent, "search_query", lambda *args: "iron tablet ingestion")
+    monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: ([], []))
+    monkeypatch.setattr(chat_agent, "search_medical", lambda *args: [])
+    service = chat_agent.ChatAgentService()
+    requests_to_model = []
+
+    def fail(messages):
+        requests_to_model.append(messages)
+        raise upstream.UpstreamError("model failed")
+
+    monkeypatch.setattr(service, "request", fail)
+    events = service.stream_workspace_message("w1", "", message="Tôi nuốt nhầm viên sắt", route=route)
+    assert next(events) == {"event": "sources", "sources": []}
+    assert next(events) == {"event": "token", "token": ADVICE + "\n\n"}
+    assert requests_to_model == []
+
+    with pytest.raises(upstream.UpstreamError, match="model failed"):
+        next(events)
+    assert len(requests_to_model) == 1
+    assert "Đã hiển thị lời khuyên gọi 115. Không lặp lại." in requests_to_model[0][0]["content"]
+
+
+def test_ordinary_question_streams_only_model_tokens(monkeypatch):
+    service = chat_agent.ChatAgentService()
+    answer = "Khó nuốt có nhiều nguyên nhân."
+    monkeypatch.setattr(service, "tokens", lambda *args: iter([answer]))
+
+    assert list(service.stream_workspace_message("w1", "", message="Vì sao tôi khó nuốt?", route="chat")) == [
+        {"event": "sources", "sources": []},
+        {"event": "token", "token": answer},
+    ]
 
 
 @pytest.mark.parametrize("failure", [
