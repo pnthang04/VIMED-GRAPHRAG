@@ -4,6 +4,17 @@ Ghi vì sao dự án làm như hiện tại, kể cả những thử nghiệm kh
 
 Mỗi mục gồm: vấn đề, lựa chọn và lý do, bằng chứng, cái giá phải trả, khi nào xem lại. Mục mới thêm lên đầu.
 
+## 12. Người cần tránh một thuốc thì không được gợi ý thuốc cùng nhóm
+
+*25/12/2026*
+
+- **Vấn đề:** khi thử với nhãn thuốc FDA, một người dị ứng penicillin hỏi thuốc trị viêm đường tiết niệu và app gợi ý amoxicillin, cũng là penicillin. Thử 9 câu khác do AI soạn, 2 trên 6 câu cần tránh thuốc vẫn được gợi ý cephalosporin mà không có cảnh báo.
+- **Chọn:** `allergy.py` tìm tên thuốc đi cùng cách nói như "dị ứng", "ngoài", "không uống được" trong từng tin nhắn của người dùng, kể cả tin cũ. Nhãn FDA của thuốc cùng nhóm hoặc có thể dị ứng chéo bị bỏ khỏi nguồn. Nếu câu trả lời vẫn nêu tên các thuốc đó, code in thêm một cảnh báo ở cuối.
+- **Cách khác:** chỉ dặn trong prompt. Mục 11 cho thấy cách này không chắc, và lần này cũng vậy: đã được dặn mà mô hình vẫn gợi ý aspirin và naproxen cho người không uống được ibuprofen. Cảnh báo bằng code bắt được câu đó.
+- **Bằng chứng:** sau khi sửa, cả 6 câu cần tránh thuốc đều không gợi ý, hoặc có cảnh báo đi kèm. 251 câu hỏi trong `eval/qa` không có câu nào bị nhận nhầm. Lỗi được phát hiện từ một câu của LiveQA, nên câu đó tốt lên không phải là bằng chứng độc lập.
+- **Cái giá:** chỉ có 4 nhóm: penicillin, cephalosporin, NSAID, sulfonamide. Thuốc nhóm khác và phần lớn tên thương mại chưa được nhận ra. Penicillin và cephalosporin bị chặn cả hai chiều, thận trọng hơn mức cần thiết với một số người. Câu hỏi "thuốc này có gây dị ứng không" cũng có thể hiện cảnh báo.
+- **Xem lại khi:** có dữ liệu nhóm thuốc đầy đủ, ví dụ RxNorm, để thay bảng viết tay.
+
 ## 11. Lời khuyên cấp cứu nằm trong code, không giao cho mô hình
 
 *25/12/2026*
