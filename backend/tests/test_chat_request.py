@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.config import settings
 from app.main import app
+from app.models.schemas import ChatRequest
 from app.routers import workspaces
 from app.services import chat_agent, upstream
 from app.services.emergency import ADVICE
@@ -162,6 +163,46 @@ def test_ordinary_question_streams_only_model_tokens(monkeypatch):
         {"event": "sources", "sources": []},
         {"event": "token", "token": answer},
     ]
+
+
+def test_allergy_filters_labels_and_appends_warning_to_saved_answer(monkeypatch, quota):
+    label = {"source": "knowledge", "source_id": "label", "title": "Amoxicillin FDA label",
+             "source_url": None, "content": "label passage"}
+    article = label | {"source_id": "uti", "title": "Nhiễm trùng tiểu", "content": "patient article"}
+    fact = label | {"src": "amoxicillin", "relation": "example", "dst": "uti", "evidence": "label fact"}
+    older = {"role": "user", "content": "Tôi dị ứng penicillin"}
+    recent = [{"role": "user", "content": "Tôi muốn hỏi về nhiễm trùng tiểu."},
+              {"role": "assistant", "content": "Bạn có dị ứng sulfa không?"}] * 6
+    monkeypatch.setattr(chat_agent, "fetch_all", lambda *args: [*reversed(recent), older])
+    monkeypatch.setattr(chat_agent, "search_query", lambda *args: "urinary infection")
+    monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: ([label, article], [fact]))
+    saved, sent = [], []
+
+    def request(messages):
+        sent.extend(messages)
+        return FakeResponse(lines=[
+            token("Câu trả lời nhắc đến amoxi"),
+            token("cillin. "),
+            token("Cefazolin 731 mg."),
+            b"data: [DONE]",
+        ])
+
+    monkeypatch.setattr(workspaces.chat_service, "request", request)
+    monkeypatch.setattr(workspaces, "save_chat_turn", lambda *args: saved.append(args))
+    question = QUESTION | {"message": "Còn thuốc nào khác?", "route": "hybrid",
+                           "conversation_id": "00000000-0000-0000-0000-000000000001"}
+    response = workspaces.chat(ChatRequest(**question))
+    system = sent[0]["content"]
+    assert sent[1:-1] == recent
+    assert "Người dùng cần tránh nhóm penicillin." in system
+    assert "Amoxicillin FDA label" not in system and "label passage" not in system and "label fact" not in system
+    assert response["sources"] == [{"title": "Nhiễm trùng tiểu", "source_url": None}]
+    answer = response["answer"]
+    warning = ("\n\n**Lưu ý: amoxicillin cùng nhóm hoặc có thể dị ứng chéo với thuốc bạn cần tránh. "
+               "Không tự dùng, hãy hỏi bác sĩ hoặc dược sĩ.**")
+    assert answer.endswith(warning) and "amoxicillin" in answer.removesuffix(warning)
+    assert "Cefazolin" not in answer
+    assert saved == [("w1", question["conversation_id"], question["message"], answer)]
 
 
 @pytest.mark.parametrize("failure", [

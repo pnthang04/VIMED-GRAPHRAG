@@ -37,13 +37,15 @@ def without_us_numbers(text: str) -> str:
     return US_EMERGENCY.sub(lambda match: f"{match[1]} 115" if match[1] else "115", text)
 
 
+def strip_accents(text: str) -> str:
+    decomposed = unicodedata.normalize("NFD", text)
+    unaccented = "".join(char for char in decomposed if not unicodedata.combining(char))
+    return unaccented.replace("đ", "d").replace("Đ", "D")
+
+
 def is_poisoning(*texts: str | None) -> bool:
     """Match each message or search query independently, with or without accents."""
     for text in texts:
-        if not text:
-            continue
-        decomposed = unicodedata.normalize("NFD", text)
-        unaccented = "".join(char for char in decomposed if not unicodedata.combining(char))
-        if _POISONING.search(unaccented.replace("đ", "d").replace("Đ", "D")):
+        if text and _POISONING.search(strip_accents(text)):
             return True
     return False

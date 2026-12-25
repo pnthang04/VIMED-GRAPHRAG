@@ -6,6 +6,7 @@ import requests
 
 from app.config import CHAT_AGENT_MODEL_NAME, CHAT_MAX_TOKENS, OPENROUTER_API_KEY, OPENROUTER_BASE_URL, TEMPERATURE
 from app.database.postgres import fetch_all
+from app.services.allergy import allergy_warning, families_to_avoid, names_blocked_drug
 from app.services.dose_check import only_sourced_amounts
 from app.services.emergency import ADVICE, is_poisoning, without_us_numbers
 from app.services.query_rewrite import search_query
@@ -57,17 +58,21 @@ def build_context(passages: list[dict], facts: list[dict]) -> tuple[str, list[di
 class ChatAgentService:
     def messages(self, workspace_id, system_prompt, message, conversation_id, route, trace_id):
         """Return the chat messages and the numbered sources they refer to."""
-        messages, sources, _ = self._prepare_messages(
+        messages, sources, _, _ = self._prepare_messages(
             workspace_id, system_prompt, message, conversation_id, route, trace_id)
         return messages, sources
 
     def _prepare_messages(self, workspace_id, system_prompt, message, conversation_id, route, trace_id):
         route = choose_chat_route(message, route)
-        history = fetch_all(
-            "SELECT role, content FROM conversation_messages WHERE workspace_id = %s "
-            "AND conversation_id = %s ORDER BY created_at DESC, id DESC LIMIT 12",
+        conversation = fetch_all(
+            "SELECT role, content FROM ("
+            "SELECT role, content, row_number() OVER (ORDER BY created_at DESC, id DESC) AS recency "
+            "FROM conversation_messages WHERE workspace_id = %s AND conversation_id = %s"
+            ") AS history WHERE recency <= 12 OR role = 'user' ORDER BY recency",
             (workspace_id, conversation_id),
-        )[::-1] if conversation_id else []
+        ) if conversation_id else []
+        history = conversation[:12][::-1]
+        avoid = families_to_avoid(message, *(item["content"] for item in conversation if item["role"] == "user"))
         passages, facts, search = [], [], message
         if route == "web_search":
             passages = search_medical(message)
@@ -79,16 +84,26 @@ class ChatAgentService:
         if poisoning:
             passages = [item for item in passages if "fda label" not in item["title"].casefold()]
             facts = [item for item in facts if "fda label" not in item["title"].casefold()]
+        elif avoid:
+            def keep(item):
+                title = item["title"]
+                return "fda label" not in title.casefold() or not names_blocked_drug(title, avoid, message)
+
+            passages = [item for item in passages if keep(item)]
+            facts = [item for item in facts if keep(item)]
         context, sources = build_context(passages, facts)
         system = DEFAULT_SYSTEM_PROMPT + "\n" + ROUTER_PROMPT + "\nCấu hình workspace: " + system_prompt
         if poisoning:
             system += "\nĐã hiển thị lời khuyên gọi 115. Không lặp lại."
+        if avoid:
+            system += (f"\nNgười dùng cần tránh nhóm {', '.join(sorted(avoid))}. "
+                       "Không đề xuất thuốc cùng nhóm hoặc có thể dị ứng chéo.")
         if sources:
             system += "\n" + CITE_PROMPT + "\nDữ liệu tham khảo:\n" + context
         elif route != "chat":
             system += "\n" + (NO_SOURCE_PROMPT if search else SMALL_TALK_PROMPT)
         messages = [{"role": "system", "content": system}, *history, {"role": "user", "content": message}]
-        return messages, sources, poisoning
+        return messages, sources, poisoning, avoid
 
     def request(self, messages):
         return post(f"{OPENROUTER_BASE_URL}/chat/completions", OPENROUTER_API_KEY, {
@@ -100,14 +115,19 @@ class ChatAgentService:
     def stream_workspace_message(self, workspace_id, system_prompt, *,
                                  message, trace_id=None, conversation_id=None, route="auto"):
         """Yield one sources event, then the answer's tokens."""
-        messages, sources, poisoning = self._prepare_messages(
+        messages, sources, poisoning, avoid = self._prepare_messages(
             workspace_id, system_prompt, message, conversation_id, route, trace_id)
         yield {"event": "sources", "sources": sources}
         if poisoning:
             yield {"event": "token", "token": ADVICE + "\n\n"}
         known = "\n".join(item["content"] for item in messages)
+        answer = []
         for text in only_sourced_amounts(self.tokens(workspace_id, messages, trace_id), known):
+            if avoid:
+                answer.append(text)
             yield {"event": "token", "token": text}
+        if avoid and (warning := allergy_warning("".join(answer), avoid, message)):
+            yield {"event": "token", "token": "\n\n" + warning}
 
     def tokens(self, workspace_id, messages, trace_id):
         """Yield the model's answer as it arrives, and record what it cost."""
