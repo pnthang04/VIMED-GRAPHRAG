@@ -6,11 +6,12 @@ Mỗi mục gồm: vấn đề, lựa chọn và lý do, bằng chứng, cái gi
 
 ## 7. Dùng thước đo công khai trước khi làm lớn hơn
 
-*25/12/2026, đang làm*
+*25/12/2026*
 
 - **Vấn đề:** các bộ câu hỏi hiện có do AI soạn từ chính bài trong kho. Trên 45 câu mới, RAG và GraphRAG đều tìm được đáp án ở 45/45 câu, nên bộ này không còn phân biệt được cách nào tốt hơn. Chưa có phép đo nào chấm câu trả lời.
 - **Chọn:** [LiveQA-Med](https://github.com/abachaa/LiveQA_MedicalTask_TREC2017), câu hỏi thật của người dân gửi Thư viện Y khoa Quốc gia Mỹ, đáp án được chuyên gia y tế duyệt, giấy phép CC BY 4.0. Chấm cả câu trả lời.
 - **Cách khác:** soạn thêm câu hỏi thì nhanh hơn nhưng lặp lại đúng điểm yếu trên. Đề thi trắc nghiệm y khoa đo kiến thức của mô hình, không giống câu hỏi của người bệnh.
+- **Kết quả mốc:** đúng 38 trên 104 câu, sai 1 câu, 51 câu app nói nguồn không có thông tin. Riêng câu hỏi về thuốc chỉ đúng 4 trên 35. Vì vậy việc tiếp theo là thêm nguồn về thuốc, chưa phải đổi mô hình hay chỉnh graph.
 - **Cái giá:** câu hỏi bằng tiếng Anh nên phải dịch, và bản dịch có thể làm sai ý. Một số câu nằm ngoài phạm vi kho.
 - **Xem lại khi:** tìm được bộ câu hỏi thật bằng tiếng Việt có chuyên gia duyệt và giấy phép rõ ràng.
 

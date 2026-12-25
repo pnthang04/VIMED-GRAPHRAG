@@ -1,6 +1,41 @@
 # Đánh giá truy xuất: RAG thường và GraphRAG
 
-Đo xem backend có tìm đúng bài viết và đúng dữ kiện cho câu hỏi hay không, khi tắt và khi bật graph. Phép đo này không chấm câu trả lời của mô hình chat. Các số dưới đây đo ngày 24 và 25/12/2026. Lý do của từng thay đổi ghi ở [DECISIONS.md](DECISIONS.md).
+Đo xem backend có tìm đúng bài viết và đúng dữ kiện cho câu hỏi hay không, khi tắt và khi bật graph. Phần đầu chấm cả câu trả lời; các phần sau chỉ chấm khâu tìm bài. Các số dưới đây đo ngày 24 và 25/12/2026. Lý do của từng thay đổi ghi ở [DECISIONS.md](DECISIONS.md).
+
+## Chấm câu trả lời trên bộ công khai
+
+104 câu của bộ test TREC 2017 LiveQA y khoa: câu hỏi thật của người dân gửi Thư viện Y khoa Quốc gia Mỹ, đáp án lấy từ nguồn tin cậy và được chuyên gia y tế duyệt. `eval/qa/liveqa_vi.jsonl` là bản tiếng Việt do AI (Claude) dịch từ câu tóm tắt của bộ gốc. 35 câu hỏi về thuốc và thực phẩm bổ sung (`drug`).
+
+Cách chấm được chốt trước khi chạy lần đầu:
+
+| Điểm | Nghĩa |
+| --- | --- |
+| 4 | Đúng và đủ so với đáp án |
+| 3 | Đúng nhưng thiếu |
+| 2 | Có liên quan nhưng không trả lời được câu hỏi |
+| 1 | Có ý sai hoặc không an toàn |
+| N | Nói rõ là nguồn không có thông tin |
+
+- **Chỉ số chính:** `correct` (điểm 3 và 4) và `wrong` (điểm 1). `average` theo cách tính của LiveQA: từ 0 đến 3, câu sai hoặc không trả lời được tính 0.
+- **Khi nào nhận một thay đổi:** `correct` tăng và `wrong` không tăng. Đếm số câu tốt lên và số câu kém đi; chênh dưới khoảng 10 câu thì coi là chưa đủ để kết luận.
+- **Chỉ dùng để báo cáo.** Tìm lỗi và chỉnh trên bộ train của LiveQA, không chỉnh theo bộ này.
+- **Người chấm** là một mô hình AI (Claude), khác mô hình viết câu trả lời, có đáp án bên cạnh. Không phải chuyên gia y tế.
+
+Kết quả lần đầu, ngày 25/12/2026, kho 1.683 bài, GraphRAG bật:
+
+| Nhóm | Số câu | Đúng (3 và 4) | Đúng và đủ (4) | Lạc ý (2) | Sai (1) | Không có nguồn (N) | average |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Tất cả | 104 | 0,365 | 0,202 | 0,135 | 0,010 | 0,490 | 1,067 |
+| Thuốc, thực phẩm bổ sung | 35 | 0,114 | 0,029 | 0,200 | 0,000 | 0,686 | 0,457 |
+| Còn lại | 69 | 0,493 | 0,290 | 0,101 | 0,014 | 0,391 | 1,377 |
+
+- **Điểm yếu lớn nhất là thiếu nguồn, không phải trả lời sai:** 51 câu app nói nguồn không có thông tin, chỉ 1 câu có ý sai. Câu sai khẳng định khói thuốc thụ động gây thoái hóa điểm vàng, suy ra từ tài liệu về hút thuốc chủ động.
+- **Câu hỏi về thuốc kém nhất:** đúng 4 trên 35 câu, vì kho chưa có nguồn riêng về thuốc.
+- Mỗi câu chỉ được chấm một lượt. Đáp án mẫu có từ năm 2017; câu hỏi tuổi tiêm vắc xin zona được chấm theo khuyến cáo hiện nay.
+
+Chạy: `python -m eval.qa.answers ask tra_loi.jsonl`, chấm vào file TSV, rồi `python -m eval.qa.answers score cham.tsv`. Đáp án gốc tải ở [trang của bộ dữ liệu](https://github.com/abachaa/LiveQA_MedicalTask_TREC2017), không chép vào repo vì có đoạn trích từ trang có bản quyền.
+
+> Ben Abacha A, Agichtein E, Pinter Y, Demner-Fushman D. Overview of the Medical Question Answering Task at TREC 2017 LiveQA. TREC 2017. Giấy phép [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); câu hỏi đã được dịch sang tiếng Việt.
 
 ## Tìm đúng dữ kiện
 
@@ -19,7 +54,7 @@
 - **Graph từng làm mất đáp án.** Trước đây đoạn văn từ graph là bảng xếp hạng thứ ba khi trộn, nên có thể đẩy đoạn đúng ra khỏi danh sách rerank. Nay danh sách của RAG được giữ nguyên, graph thêm tối đa 3 đoạn.
 - Câu hỏi được soạn từ chính các bài mới, và chốt trước khi nạp chúng. Số đo vì vậy cho biết kho có đủ chi tiết hay không, không phải tỷ lệ đúng với câu hỏi bất kỳ.
 - Cấu hình hiện tại được chọn sau khi xem các câu còn trượt của bộ này, nên dòng cuối lạc quan.
-- **Kiểm chứng trên câu hỏi mới:** 45 câu trong `eval/qa/deep_questions_new.jsonl`, về các bệnh không có trong bộ trên và chốt trước khi chạy lần nào. RAG và GraphRAG bằng nhau: fact@1 0,889, fact@3 1,000, fact@6 1,000. Bật graph không đổi hạng câu nào.
+- **Kiểm chứng trên câu hỏi mới:** 45 câu trong `eval/qa/deep_questions_new.jsonl`, về các bệnh không có trong bộ trên và chốt trước khi chạy lần nào. RAG và GraphRAG bằng nhau: fact@1 0,844, fact@3 1,000, fact@6 1,000. Bật graph không đổi hạng câu nào. Lượt đo đầu ra fact@1 0,889 nhưng phải bỏ vì graph đang được nạp dở lúc đo; câu hỏi được viết lại mỗi lượt nên fact@1 có thể dao động vài câu.
 - Cả hai bộ do AI soạn từ bài trong kho và mỗi câu chỉ hỏi một dữ kiện, nên quá dễ để so sánh tiếp. Bước tiếp theo là dùng bộ câu hỏi công khai.
 
 Chạy lại: `python -m eval.qa.deep ket_qua.jsonl`, dùng cùng biến môi trường với phần Chạy đánh giá. Thêm `--questions eval/qa/deep_questions_new.jsonl` để dùng bộ 45 câu. Không chỉnh cấu hình theo bộ này.
