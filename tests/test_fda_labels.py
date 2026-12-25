@@ -25,6 +25,22 @@ def test_convert_groups_sections_and_incomplete_line(tmp_path):
     assert 'Boxed warning' not in article['summary']
 
 
+def test_convert_omits_overdose_text_from_chunks_and_summary(tmp_path):
+    path, out = tmp_path / 'labels', tmp_path / 'articles'
+    overdose_text = 'Synthetic overdose guidance for hospital staff.'
+    label = {
+        'openfda': {'substance_name': ['EXAMPLE'], 'route': ['ORAL']},
+        'description': ['An example drug.'],
+        'overdosage': [f'10 OVERDOSAGE {overdose_text}'],
+    }
+    path.write_text(json.dumps({'name': 'Example', 'label': label}) + '\n', encoding='utf8')
+    fda.convert(path, out)
+    article = json.loads(out.read_text(encoding='utf8'))
+    assert 'Example, Description: An example drug.' in article['chunks']
+    assert all(overdose_text not in chunk for chunk in article['chunks'])
+    assert overdose_text not in article['summary']
+
+
 def test_long_sections_and_chunks():
     text = ' '.join(['A sentence with 2.5 mg.'] * 300)
     trimmed = fda.trim(text)

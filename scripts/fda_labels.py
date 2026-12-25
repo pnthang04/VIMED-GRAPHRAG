@@ -20,6 +20,7 @@ HOMEOPATHIC = re.compile(r'homeopath|\bHPUS\b', re.I)  # listed by the FDA but n
 # A label has sections 1 to 17. After a digit or % the same form is a result, as in "7 (5.7)": keep it.
 SECTION_NUMBER = r'(?:1[0-7]|[1-9])\.\d{1,2}'
 SECTION_REFERENCE = re.compile(rf'(?<![\d%])(?<![\d%]\s)\(\s*{SECTION_NUMBER}(?:\s*,\s*{SECTION_NUMBER})*\s*\)')
+# Omit overdosage: it is written for hospital staff, and the model used it for other substances.
 SECTIONS = [
     (('boxed_warning',), 'Boxed warning'), (('indications_and_usage',), 'Uses'),
     (('contraindications',), 'Who should not use'), (('dosage_and_administration',), 'Dosage and administration'),
@@ -27,7 +28,7 @@ SECTIONS = [
     (('drug_interactions',), 'Drug interactions'), (('adverse_reactions',), 'Adverse reactions'),
     (('pregnancy',), 'Pregnancy'), (('nursing_mothers', 'lactation'), 'Breastfeeding'),
     (('pediatric_use',), 'Children'), (('geriatric_use',), 'Older adults'),
-    (('overdosage',), 'Overdose'), (('description',), 'Description'),
+    (('description',), 'Description'),
     (('mechanism_of_action',), 'How it works'), (('how_supplied',), 'How supplied'),
     (('storage_and_handling',), 'Storage and handling'), (('information_for_patients',), 'Information for patients'),
 ]
