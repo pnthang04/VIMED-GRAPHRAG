@@ -1,7 +1,7 @@
 import json
 import re
 
-from eval.qa.deep import QUESTIONS, fact_rank, report
+from eval.qa.deep import NEW_QUESTIONS, QUESTIONS, fact_rank, report
 from scripts.select_gov import clean, disease_of, select
 
 
@@ -22,9 +22,11 @@ def test_report_counts_missing_facts():
 
 
 def test_questions_are_usable():
-    rows = [json.loads(line) for line in QUESTIONS.read_text(encoding="utf-8").splitlines()]
-    assert len(rows) == len({row["id"] for row in rows}) == 36
-    assert all(re.compile(pattern) for row in rows for pattern in row["answer"])
+    old, new = ([json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+                for path in (QUESTIONS, NEW_QUESTIONS))
+    assert (len(old), len(new)) == (36, 45) and len({row["id"] for row in old + new}) == 81
+    assert not {row["disease"] for row in old} & {row["disease"] for row in new}  # nothing was tuned on the new ones
+    assert all(re.compile(pattern) for row in old + new for pattern in row["answer"])
 
 
 def test_disease_comes_from_the_address():

@@ -1,6 +1,6 @@
 # Đánh giá truy xuất: RAG thường và GraphRAG
 
-Đo xem backend có tìm đúng bài viết và đúng dữ kiện cho câu hỏi hay không, khi tắt và khi bật graph. Phép đo này không chấm câu trả lời của mô hình chat. Mọi số dưới đây đo ngày 24/12/2026.
+Đo xem backend có tìm đúng bài viết và đúng dữ kiện cho câu hỏi hay không, khi tắt và khi bật graph. Phép đo này không chấm câu trả lời của mô hình chat. Các số dưới đây đo ngày 24 và 25/12/2026. Lý do của từng thay đổi ghi ở [DECISIONS.md](DECISIONS.md).
 
 ## Tìm đúng dữ kiện
 
@@ -18,9 +18,11 @@
 - **Bài đầy đủ là thay đổi có tác dụng rõ nhất.** Bài tóm tắt thường không có ngưỡng xét nghiệm, tên thuốc hay khoảng cách giữa hai lần khám.
 - **Graph từng làm mất đáp án.** Trước đây đoạn văn từ graph là bảng xếp hạng thứ ba khi trộn, nên có thể đẩy đoạn đúng ra khỏi danh sách rerank. Nay danh sách của RAG được giữ nguyên, graph thêm tối đa 3 đoạn.
 - Câu hỏi được soạn từ chính các bài mới, và chốt trước khi nạp chúng. Số đo vì vậy cho biết kho có đủ chi tiết hay không, không phải tỷ lệ đúng với câu hỏi bất kỳ.
-- Cấu hình hiện tại được chọn sau khi xem các câu còn trượt của bộ này, nên dòng cuối lạc quan. Cần câu hỏi mới để kiểm chứng.
+- Cấu hình hiện tại được chọn sau khi xem các câu còn trượt của bộ này, nên dòng cuối lạc quan.
+- **Kiểm chứng trên câu hỏi mới:** 45 câu trong `eval/qa/deep_questions_new.jsonl`, về các bệnh không có trong bộ trên và chốt trước khi chạy lần nào. RAG và GraphRAG bằng nhau: fact@1 0,889, fact@3 1,000, fact@6 1,000. Bật graph không đổi hạng câu nào.
+- Cả hai bộ do AI soạn từ bài trong kho và mỗi câu chỉ hỏi một dữ kiện, nên quá dễ để so sánh tiếp. Bước tiếp theo là dùng bộ câu hỏi công khai.
 
-Chạy lại: `python -m eval.qa.deep ket_qua.jsonl`, dùng cùng biến môi trường với phần Chạy đánh giá.
+Chạy lại: `python -m eval.qa.deep ket_qua.jsonl`, dùng cùng biến môi trường với phần Chạy đánh giá. Thêm `--questions eval/qa/deep_questions_new.jsonl` để dùng bộ 45 câu. Không chỉnh cấu hình theo bộ này.
 
 ## Tìm đúng bài
 

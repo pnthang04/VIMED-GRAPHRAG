@@ -4,6 +4,9 @@ CHATBOT_API_URL=https://... API_KEY=... python -m eval.qa.deep results.jsonl
 
 run.py asks for the right article; here one of the passages must state the answer itself: a threshold, a drug,
 an interval. Every pattern in "answer" has to match the same passage.
+
+The settings were chosen on deep_questions.jsonl. deep_questions_new.jsonl was written afterwards, about other
+diseases, and nothing may be tuned on it: --questions eval/qa/deep_questions_new.jsonl
 """
 import argparse
 import json
@@ -14,6 +17,7 @@ from pathlib import Path
 from eval.qa.run import LIMIT, MODES, call, mean
 
 QUESTIONS = Path(__file__).parent / "deep_questions.jsonl"
+NEW_QUESTIONS = Path(__file__).parent / "deep_questions_new.jsonl"
 
 
 def fact_rank(patterns, items):
@@ -31,11 +35,12 @@ def report(rows):
 def main():
     parser = argparse.ArgumentParser(description="Compare plain retrieval with GraphRAG on questions about exact facts")
     parser.add_argument("output")
+    parser.add_argument("--questions", type=Path, default=QUESTIONS)
     args = parser.parse_args()
     base, headers = os.environ["CHATBOT_API_URL"].rstrip("/"), {"X-API-Key": os.environ["API_KEY"]}
     rows = []
     with open(args.output, "w", encoding="utf-8") as out:
-        for question in map(json.loads, QUESTIONS.read_text(encoding="utf-8").splitlines()):
+        for question in map(json.loads, args.questions.read_text(encoding="utf-8").splitlines()):
             for mode, graph in MODES.items():
                 answer = call("POST", f"{base}/api/v1/workspaces/default/retrieve", headers=headers,
                               json={"query": question["question"], "graph": graph, "limit": LIMIT})

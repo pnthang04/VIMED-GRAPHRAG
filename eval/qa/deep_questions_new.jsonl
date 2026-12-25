@@ -1,0 +1,45 @@
+{"id": "n01", "disease": "Acid reflux", "question": "Bị trào ngược thì nên ăn xong trước khi đi ngủ mấy tiếng?", "answer": ["at least (3|three) hours before"]}
+{"id": "n02", "disease": "Anemia", "question": "Thiếu máu do thiếu sắt uống sắt bao lâu thì lượng sắt mới phục hồi?", "answer": ["(three|3) to (six|6) months", "iron levels"]}
+{"id": "n03", "disease": "Angina", "question": "Đau thắt ngực kéo dài quá bao nhiêu phút thì nghĩ tới dạng nguy hiểm?", "answer": ["(longer|more) than 20 minutes"]}
+{"id": "n04", "disease": "Appendicitis", "question": "Mổ nội soi ruột thừa xong phải hạn chế vận động mấy ngày?", "answer": ["3 to 5 days", "laparoscop"]}
+{"id": "n05", "disease": "Chlamydia", "question": "Chữa chlamydia xong bao lâu thì nên xét nghiệm lại?", "answer": ["(three|3) months", "chlamydia"]}
+{"id": "n06", "disease": "Cholera", "question": "Nhiễm khuẩn tả sau bao lâu thì có triệu chứng?", "answer": ["2.{1,4}3 days", "cholera"]}
+{"id": "n07", "disease": "Colorectal cancer", "question": "Nội soi đại tràng ảo để tầm soát ung thư thì mấy năm làm một lần?", "answer": ["virtual colonoscopy", "(every )?(5|five) years"]}
+{"id": "n08", "disease": "Depression", "question": "Buồn chán kéo dài bao lâu thì có thể là trầm cảm?", "answer": ["(2|two) weeks", "depression"]}
+{"id": "n09", "disease": "Diarrhea", "question": "Người lớn tiêu chảy uống thuốc không kê đơn mấy ngày không đỡ thì phải đi khám?", "answer": ["more than (2|two) days", "diarrhea"]}
+{"id": "n10", "disease": "Diphtheria", "question": "Vắc xin bạch hầu bảo vệ được khoảng bao nhiêu năm?", "answer": ["10 years", "diphtheria"]}
+{"id": "n11", "disease": "Epilepsy", "question": "Cơn co giật kéo dài mấy phút thì phải gọi cấp cứu?", "answer": ["(longer|more) than (5|five) minutes", "seizure"]}
+{"id": "n12", "disease": "Flu", "question": "Bị cúm hết sốt bao lâu thì được đi làm lại?", "answer": ["24 hours", "fever|symptoms are getting better", "flu"]}
+{"id": "n13", "disease": "Food poisoning", "question": "Thức ăn để ở khoảng nhiệt độ nào thì vi khuẩn sinh sôi nhanh?", "answer": ["40.{0,12}140"]}
+{"id": "n14", "disease": "Glaucoma", "question": "Người có nguy cơ cao bị cườm nước (glôcôm) nên soi đáy mắt mấy năm một lần?", "answer": ["(1|one) to (2|two) years", "dilated eye exam", "glaucoma"]}
+{"id": "n15", "disease": "Gonorrhea", "question": "Uống hết thuốc trị lậu rồi phải chờ bao lâu mới được quan hệ?", "answer": ["(seven|7) days", "before having sex", "gonorrhea"]}
+{"id": "n16", "disease": "HIV", "question": "Xét nghiệm NAT phát hiện được HIV sau phơi nhiễm bao nhiêu ngày?", "answer": ["10 to 33 days"]}
+{"id": "n17", "disease": "HPV infection", "question": "Nên tiêm vắc xin HPV lúc mấy tuổi là tốt nhất?", "answer": ["11.{1,4}12", "HPV vaccin"]}
+{"id": "n18", "disease": "Hand, foot, and mouth disease", "question": "Trẻ bị tay chân miệng thì mấy ngày sẽ khỏi?", "answer": ["7 to 10 days", "hand, foot|HFMD"]}
+{"id": "n19", "disease": "Hepatitis A", "question": "Bị viêm gan A thì triệu chứng kéo dài bao lâu?", "answer": ["(2|two) months", "6 months|six months", "hepatitis A"]}
+{"id": "n20", "disease": "High blood cholesterol", "question": "Người lớn khỏe mạnh bao lâu nên đi kiểm tra mỡ máu một lần?", "answer": ["every (4|four) to (6|six) years|every (5|five) years", "cholesterol"]}
+{"id": "n21", "disease": "Hypothyroidism", "question": "Uống thuốc suy giáp được mấy tuần thì xét nghiệm lại máu?", "answer": ["(6|six) to (8|eight) weeks", "thyroid"]}
+{"id": "n22", "disease": "Insomnia", "question": "Mất ngủ thế nào thì gọi là mạn tính?", "answer": ["(3|three) or more nights", "(3|three) months"]}
+{"id": "n23", "disease": "Japanese encephalitis", "question": "Bị muỗi đốt bao lâu thì phát bệnh viêm não Nhật Bản?", "answer": ["5.{1,4}15 days"]}
+{"id": "n24", "disease": "Kidney failure", "question": "Chạy thận nhân tạo thường mấy lần một tuần?", "answer": ["(three|3) times (per|a|each) week", "dialysis"]}
+{"id": "n25", "disease": "Leptospirosis", "question": "Nhiễm xoắn khuẩn vàng da (leptospira) bao lâu thì phát bệnh?", "answer": ["2.{1,4}30 days"]}
+{"id": "n26", "disease": "Lung cancer", "question": "Hút thuốc nhiều cỡ nào thì nên chụp CT liều thấp tầm soát ung thư phổi hằng năm?", "answer": ["20 pack-year"]}
+{"id": "n27", "disease": "Measles", "question": "Bị sởi thì phải nghỉ ở nhà, cách ly bao lâu sau khi phát ban?", "answer": ["(four|4) days", "rash", "measles"]}
+{"id": "n28", "disease": "Melioidosis", "question": "Bệnh whitmore phải uống kháng sinh giai đoạn sau trong bao lâu?", "answer": ["3 to 6 months", "antibiotic"]}
+{"id": "n29", "disease": "Migraine", "question": "Uống thuốc giảm đau đau nửa đầu quá bao nhiêu ngày một tháng thì dễ bị đau đầu dội ngược?", "answer": ["10 days", "rebound"]}
+{"id": "n30", "disease": "Mumps", "question": "Tiếp xúc người bị quai bị sau bao nhiêu ngày mới có triệu chứng?", "answer": ["16.{1,4}18 days"]}
+{"id": "n31", "disease": "Norovirus", "question": "Bị norovirus hết triệu chứng rồi phải chờ mấy ngày mới nên nấu ăn cho người khác?", "answer": ["(2|two) days", "norovirus"]}
+{"id": "n32", "disease": "Pinworm infection", "question": "Thuốc tẩy giun kim liều hai uống cách liều đầu bao lâu?", "answer": ["(two|2) weeks", "dose", "pinworm"]}
+{"id": "n33", "disease": "Polio", "question": "Trẻ em cần tiêm mấy liều vắc xin bại liệt?", "answer": ["(4|four) doses", "polio"]}
+{"id": "n34", "disease": "RSV", "question": "Người nhiễm RSV lây cho người khác trong mấy ngày?", "answer": ["3.{1,4}8 days", "RSV"]}
+{"id": "n35", "disease": "Rabies", "question": "Bị động vật cắn phải rửa vết thương bằng xà phòng trong bao nhiêu phút?", "answer": ["15 minutes", "soap"]}
+{"id": "n36", "disease": "Rotavirus", "question": "Nhiễm rotavirus mấy ngày thì có triệu chứng?", "answer": ["(2|two) days", "rotavirus"]}
+{"id": "n37", "disease": "Rubella", "question": "Người bị rubella lây bệnh cho người khác từ lúc nào đến lúc nào?", "answer": ["(1|one) week before", "(7|seven) days after"]}
+{"id": "n38", "disease": "Salmonella infection", "question": "Ăn phải khuẩn salmonella bao lâu thì phát bệnh?", "answer": ["6 hours to 6 days"]}
+{"id": "n39", "disease": "Scabies", "question": "Lần đầu bị ghẻ thì bao lâu mới thấy ngứa?", "answer": ["(three|3|four|4) to (six|6|eight|8) weeks", "scabies|mite"]}
+{"id": "n40", "disease": "Shingles", "question": "Từ bao nhiêu tuổi thì nên tiêm vắc xin zona và tiêm mấy mũi?", "answer": ["50 years", "(2|two) doses"]}
+{"id": "n41", "disease": "Syphilis", "question": "Chữa giang mai xong thì xét nghiệm lại lúc mấy tháng?", "answer": ["6 (months )?and 12 months"]}
+{"id": "n42", "disease": "Tetanus", "question": "Người lớn mấy năm phải tiêm nhắc uốn ván một lần?", "answer": ["every 10 years", "tetanus"]}
+{"id": "n43", "disease": "Urinary tract infection", "question": "Phụ nữ bị viêm đường tiểu mấy lần trong một năm thì gọi là tái phát?", "answer": ["(three|3) in a year", "UTI"]}
+{"id": "n44", "disease": "Venous thromboembolism", "question": "Đi máy bay bao nhiêu tiếng thì tăng nguy cơ huyết khối tĩnh mạch?", "answer": ["(more|longer) than (4|four) hours", "clot|VTE|DVT"]}
+{"id": "n45", "disease": "Zika", "question": "Đàn ông đi vùng có Zika về thì phải dùng bao cao su bao lâu?", "answer": ["at least (3|three) months", "zika"]}
