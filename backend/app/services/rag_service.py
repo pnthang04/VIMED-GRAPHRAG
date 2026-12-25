@@ -20,6 +20,7 @@ logger = logging.getLogger("app")
 
 RRF_K = 60
 CANDIDATE_LIMIT = 20  # per search
+HNSW_EF_SEARCH = 400  # the default, 40, missed the nearest passages of some questions once the library reached 24,000
 RERANK_LIMIT = 15  # the reranker is the most expensive call of a question, so it only reads the best candidates
 CONTEXT_LIMIT = 6
 GRAPH_NODES = 10  # entities nearest to the question
@@ -136,6 +137,7 @@ CHUNK_TABLES = """knowledge_chunks c JOIN knowledge k
 def _vector_search(query: str, params) -> list[dict]:
     with connect() as connection, connection.cursor() as cursor:
         cursor.execute("SET LOCAL hnsw.iterative_scan = strict_order")
+        cursor.execute(f"SET LOCAL hnsw.ef_search = {HNSW_EF_SEARCH}")
         cursor.execute(query, params)
         return cursor.fetchall()
 

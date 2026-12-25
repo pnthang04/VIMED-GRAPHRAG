@@ -16,6 +16,7 @@ from pathlib import Path
 
 WORD_LIMIT = 500
 CHUNK_LIMIT = 1200
+HOMEOPATHIC = re.compile(r'homeopath|\bHPUS\b', re.I)  # listed by the FDA but never reviewed for safety or effect
 # A label has sections 1 to 17. After a digit or % the same form is a result, as in "7 (5.7)": keep it.
 SECTION_NUMBER = r'(?:1[0-7]|[1-9])\.\d{1,2}'
 SECTION_REFERENCE = re.compile(rf'(?<![\d%])(?<![\d%]\s)\(\s*{SECTION_NUMBER}(?:\s*,\s*{SECTION_NUMBER})*\s*\)')
@@ -115,7 +116,7 @@ def convert(source, out):
         info = label.get('openfda') or {}
         substances = tuple(sorted(set(str(x).strip().casefold() for x in values(info.get('substance_name')) if str(x).strip())))
         routes = tuple(sorted(set(str(x).strip().casefold() for x in values(info.get('route')) if str(x).strip())))
-        if not substances:
+        if not substances or HOMEOPATHIC.search(json.dumps(label)):
             continue
         kept = sections(label)
         score = (len(kept), str(label.get('effective_time', '')))

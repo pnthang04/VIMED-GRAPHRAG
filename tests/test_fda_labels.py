@@ -50,3 +50,12 @@ def test_cleaning_keeps_results_and_text_after_an_unclosed_bracket():
     assert fda.clean('Reduce the dose ( 5.4 , 7.1 ) slowly (2.3).', 'drug_interactions') == 'Reduce the dose slowly .'
     unclosed = '[see Warnings (5.8) ' + 'Dizziness was common. ' * 20 + '[see Dosage (2.1)] End'
     assert fda.clean(unclosed, 'adverse_reactions').count('Dizziness was common.') == 20
+
+
+def test_homeopathic_products_are_left_out(tmp_path):
+    label = {'openfda': {'substance_name': ['TOAD'], 'route': ['ORAL']}, 'pregnancy': ['Ask a doctor.'],
+             'spl_unclassified_section': ['Homeopathic medicine, HPUS.']}
+    path, out = tmp_path / 'labels', tmp_path / 'articles'
+    path.write_text(json.dumps({'name': 'Toad', 'label': label}) + '\n', encoding='utf8')
+    fda.convert(path, out)
+    assert out.read_text(encoding='utf8') == ''
