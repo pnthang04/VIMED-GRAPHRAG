@@ -4,7 +4,7 @@
 # ViMed-GraphRAG
 
 **Medical Q&A in Vietnamese, with links back to the source articles.**<br>
-Searches 1,683 MedlinePlus, CDC and NIH articles by vector, keyword and knowledge graph.
+Searches 2,441 articles from MedlinePlus, CDC, NIH and FDA drug labels by vector, keyword and knowledge graph.
 
 [![CI](https://github.com/pnthang04/VIMED-GRAPHRAG/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pnthang04/VIMED-GRAPHRAG/actions/workflows/ci.yml)
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-3776ab)
@@ -92,10 +92,11 @@ flowchart LR
 
 | Articles | Passages | Relations | Articles in the graph |
 |---:|---:|---:|---:|
-| 1,683 | 5,900 | 19,090 | 1,017 |
+| 2,441 | 23,499 | 19,090 | 1,017 |
 
 - **1,017 summaries** from the [official MedlinePlus XML file](https://medlineplus.gov/xml.html) of 23 December 2026.
 - **666 full-length pages** from CDC, NIH institutes and the Office on Women's Health on 90 common conditions, collected on 24 December 2026. They are not in the graph yet.
+- **758 drug articles** made from FDA prescription labels through [openFDA](https://open.fda.gov/), collected on 25 December 2026. They are not in the graph yet.
 
 The articles are not in this repository. Sources and terms of use: [NOTICE.md](NOTICE.md).
 
@@ -105,7 +106,8 @@ The National Library of Medicine, CDC and NIH have not reviewed or endorsed this
 
 ## Limits
 
-- **An answer can be wrong even when it cites a source.** Read the original article.
+- **An answer can be wrong even when it cites a source.** Read the original article. On the 104 real questions of LiveQA, 55 answers were correct, 1 was wrong and 31 said the sources had no answer. The judge was an AI model, see [docs/EVAL.md](docs/EVAL.md).
+- The labels follow US rules and leave out over-the-counter drugs. Names and doses can differ from those sold in Vietnam.
 - The graph comes from the 1,017 summaries, not yet from the full-length pages, and still misses many relations.
 - The chat page has one shared account.
 - The free server sleeps when idle, so the first question can take about a minute.
