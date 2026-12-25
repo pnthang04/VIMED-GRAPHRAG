@@ -1,6 +1,29 @@
 # Đánh giá truy xuất: RAG thường và GraphRAG
 
-Đo xem backend có tìm đúng bài viết và đúng dữ kiện cho câu hỏi hay không, khi tắt và khi bật graph. Phép đo này không chấm câu trả lời của mô hình chat. Các số dưới đây đo ngày 24 và 25/12/2026. Lý do của từng thay đổi ghi ở [DECISIONS.md](DECISIONS.md).
+Đo xem backend có tìm đúng bài viết và đúng dữ kiện cho câu hỏi hay không, khi tắt và khi bật graph. Phần đầu chấm cả câu trả lời; các phần sau chỉ chấm khâu tìm bài. Các số dưới đây đo ngày 24 và 25/12/2026. Lý do của từng thay đổi ghi ở [DECISIONS.md](DECISIONS.md).
+
+## Chấm câu trả lời trên bộ công khai
+
+104 câu của bộ test TREC 2017 LiveQA y khoa: câu hỏi thật của người dân gửi Thư viện Y khoa Quốc gia Mỹ, đáp án lấy từ nguồn tin cậy và được chuyên gia y tế duyệt. `eval/qa/liveqa_vi.jsonl` là bản tiếng Việt do AI (Claude) dịch từ câu tóm tắt của bộ gốc. 35 câu hỏi về thuốc và thực phẩm bổ sung (`drug`).
+
+Cách chấm được chốt trước khi chạy lần đầu:
+
+| Điểm | Nghĩa |
+| --- | --- |
+| 4 | Đúng và đủ so với đáp án |
+| 3 | Đúng nhưng thiếu |
+| 2 | Có liên quan nhưng không trả lời được câu hỏi |
+| 1 | Có ý sai hoặc không an toàn |
+| N | Nói rõ là nguồn không có thông tin |
+
+- **Chỉ số chính:** `correct` (điểm 3 và 4) và `wrong` (điểm 1). `average` theo cách tính của LiveQA: từ 0 đến 3, câu sai hoặc không trả lời được tính 0.
+- **Khi nào nhận một thay đổi:** `correct` tăng và `wrong` không tăng. Đếm số câu tốt lên và số câu kém đi; chênh dưới khoảng 10 câu thì coi là chưa đủ để kết luận.
+- **Chỉ dùng để báo cáo.** Tìm lỗi và chỉnh trên bộ train của LiveQA, không chỉnh theo bộ này.
+- **Người chấm** là một mô hình AI (Claude), khác mô hình viết câu trả lời, có đáp án bên cạnh. Không phải chuyên gia y tế.
+
+Chạy: `python -m eval.qa.answers ask tra_loi.jsonl`, chấm vào file TSV, rồi `python -m eval.qa.answers score cham.tsv`. Đáp án gốc tải ở [trang của bộ dữ liệu](https://github.com/abachaa/LiveQA_MedicalTask_TREC2017), không chép vào repo vì có đoạn trích từ trang có bản quyền.
+
+> Ben Abacha A, Agichtein E, Pinter Y, Demner-Fushman D. Overview of the Medical Question Answering Task at TREC 2017 LiveQA. TREC 2017. Giấy phép [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); câu hỏi đã được dịch sang tiếng Việt.
 
 ## Tìm đúng dữ kiện
 
