@@ -31,6 +31,7 @@ Kết quả lần đầu, ngày 25/12/2026, kho 1.683 bài, GraphRAG bật:
 
 - **Điểm yếu lớn nhất là thiếu nguồn, không phải trả lời sai:** 51 câu app nói nguồn không có thông tin, chỉ 1 câu có ý sai. Câu sai khẳng định khói thuốc thụ động gây thoái hóa điểm vàng, suy ra từ tài liệu về hút thuốc chủ động.
 - **Câu hỏi về thuốc kém nhất:** đúng 4 trên 35 câu, vì kho chưa có nguồn riêng về thuốc.
+- **Thử thêm 758 bài từ nhãn thuốc FDA:** đúng 0,519 (54 câu), sai 0,029 (3 câu), không có nguồn 0,308, average 1,433. Riêng về thuốc đúng 0,571. 19 câu chuyển thành đúng, 3 câu đang đúng thì mất. Vì câu sai tăng nên đã gỡ khỏi app, lý do ở [DECISIONS.md](DECISIONS.md) mục 9. Lượt này chạy cùng thay đổi `ef_search` ở mục 10, và người chấm biết câu trả lời thuộc lượt nào.
 - Mỗi câu chỉ được chấm một lượt. Đáp án mẫu có từ năm 2017; câu hỏi tuổi tiêm vắc xin zona được chấm theo khuyến cáo hiện nay.
 
 Chạy: `python -m eval.qa.answers ask tra_loi.jsonl`, chấm vào file TSV, rồi `python -m eval.qa.answers score cham.tsv`. Đáp án gốc tải ở [trang của bộ dữ liệu](https://github.com/abachaa/LiveQA_MedicalTask_TREC2017), không chép vào repo vì có đoạn trích từ trang có bản quyền.
