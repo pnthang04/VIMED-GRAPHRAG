@@ -4,7 +4,7 @@
 # ViMed-GraphRAG
 
 **Hỏi đáp y khoa bằng tiếng Việt, câu trả lời dẫn link về bài gốc.**<br>
-Tìm trong 1.683 bài của MedlinePlus, CDC và NIH bằng vector, từ khóa và knowledge graph.
+Tìm trong 2.441 bài của MedlinePlus, CDC, NIH và nhãn thuốc FDA bằng vector, từ khóa và knowledge graph.
 
 [![CI](https://github.com/pnthang04/VIMED-GRAPHRAG/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pnthang04/VIMED-GRAPHRAG/actions/workflows/ci.yml)
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-3776ab)
@@ -94,10 +94,11 @@ flowchart LR
 
 | Bài viết | Đoạn văn | Quan hệ | Bài đã trích graph |
 |---:|---:|---:|---:|
-| 1.683 | 5.900 | 19.090 | 1.017 |
+| 2.441 | 23.499 | 19.090 | 1.017 |
 
 - **1.017 bài tóm tắt** từ [tệp XML chính thức của MedlinePlus](https://medlineplus.gov/xml.html) ngày 23/12/2026.
 - **666 bài đầy đủ** của CDC, các viện thuộc NIH và Office on Women's Health về 90 bệnh thường gặp, lấy ngày 24/12/2026. Phần này chưa có graph.
+- **758 bài về thuốc** chuyển từ nhãn thuốc kê đơn của FDA qua [openFDA](https://open.fda.gov/), lấy ngày 25/12/2026. Phần này chưa có graph.
 
 Bài viết không nằm trong repo. Nguồn và quy định sử dụng ghi ở [NOTICE.md](NOTICE.md).
 
@@ -107,7 +108,8 @@ Phần tóm tắt chủ đề thuộc phạm vi công cộng theo [quy định s
 
 ## Giới hạn
 
-- **Câu trả lời có thể sai dù có dẫn nguồn.** Cần đọc lại bài gốc.
+- **Câu trả lời có thể sai dù có dẫn nguồn.** Cần đọc lại bài gốc. Trên 104 câu hỏi thật của bộ LiveQA, app đúng 55 câu, sai 1 câu, 31 câu nói không có nguồn; người chấm là AI, xem [docs/EVAL.md](docs/EVAL.md).
+- Nhãn thuốc theo quy định của Mỹ, chưa có thuốc không kê đơn. Tên và liều có thể khác thuốc bán ở Việt Nam.
 - Graph mới trích từ 1.017 bài tóm tắt, chưa có các bài đầy đủ, và còn bỏ sót nhiều quan hệ.
 - Trang chat dùng một tài khoản chung, chưa phân quyền từng người.
 - Máy chủ miễn phí tự ngủ khi không ai dùng, câu hỏi đầu tiên có thể phải chờ khoảng một phút.

@@ -37,19 +37,20 @@ Mỗi mục gồm: vấn đề, lựa chọn và lý do, bằng chứng, cái gi
 - **Cái giá:** 81 lượt tìm mất 8,5 giây thay vì 2 đến 5 giây, tức thêm chưa tới 0,1 giây mỗi câu.
 - **Xem lại khi:** kho lớn hơn nhiều, hoặc tìm kiếm chậm thấy rõ.
 
-## 9. Thử nhãn thuốc của FDA, chưa giữ trên app
+## 9. Thêm nhãn thuốc của FDA
 
-*25/12/2026, đã nạp thử rồi gỡ*
+*25/12/2026, nạp thử lần đầu rồi gỡ, sửa xong thì nạp lại và giữ*
 
 - **Vấn đề:** app chỉ đúng 4 trên 35 câu hỏi về thuốc của LiveQA, vì kho chưa có nguồn riêng về thuốc.
 - **Chọn:** nhãn thuốc kê đơn qua [openFDA](https://open.fda.gov/license), CC0 trừ phần có ghi chú riêng. Lấy các tên thuốc một hoạt chất trong 1.000 tên có nhiều nhãn nhất, không chọn theo câu hỏi kiểm tra. Mỗi hoạt chất và đường dùng giữ một nhãn. Mỗi đoạn mở đầu bằng tên thuốc và tên mục để không nhầm thuốc này với thuốc khác.
 - **Cách khác:** trang thuốc của MedlinePlus dễ đọc hơn nhưng nội dung thuộc bản quyền của ASHP.
 - **Bằng chứng:** 864 nhãn thành 761 bài. Khi soát, quy tắc làm sạch đầu tiên xóa nhầm khoảng 2.000 con số trong bảng kết quả và một đoạn dài 5.500 ký tự, đã sửa và có test. Thêm một bộ lọc bỏ 3 sản phẩm vi lượng đồng căn vì FDA chưa đánh giá chúng, còn 758 bài.
-- **Kết quả trên LiveQA:** đúng tăng từ 38 lên 54 trên 104 câu, riêng về thuốc từ 4 lên 20 trên 35. Nhưng câu sai tăng từ 1 lên 3, nên theo điều kiện chốt trước ở dưới thì phải gỡ.
+- **Lần thử đầu trên LiveQA:** đúng tăng từ 38 lên 54 trên 104 câu, riêng về thuốc từ 4 lên 20 trên 35. Nhưng câu sai tăng từ 1 lên 3, nên theo điều kiện chốt trước ở dưới thì phải gỡ.
 - **Hai câu sai mới:** câu về uống quá liều sắt được trả lời bằng cách xử trí quá liều Exjade, một thuốc thải sắt, và mất lời khuyên đi cấp cứu. Câu này do nhãn thuốc gây ra và có thể gây hại. Câu về viêm màng bồ đào bị nhầm với glôcôm từ một trang của NEI, không phải do nhãn thuốc. Chênh 2 câu sai còn trong mức dao động, nhưng không đổi điều kiện sau khi đã biết kết quả.
 - **Cái giá:** mỗi mục chỉ giữ khoảng 500 từ đầu, nên thiếu chi tiết nằm sâu trong nhãn. Số đoạn về thuốc nhiều hơn hẳn số đoạn về bệnh, có thể lấn chỗ khi tìm. Chưa có thuốc không kê đơn. Nhãn viết cho nhân viên y tế và theo quy định của Mỹ.
 - **Điều kiện giữ, chốt trước khi đo:** số câu đúng của LiveQA tăng, số câu sai không tăng, và bộ 45 câu về bệnh không kém đi.
-- **Xem lại khi:** nhãn của một thuốc không còn bị dùng để trả lời cho chất hoặc thuốc khác. Tìm cách sửa trên bộ câu hỏi khác, rồi mới đo lại LiveQA.
+- **Lần thử hai, sau mục 11:** đúng 55 trên 104 câu, sai 1 câu, riêng về thuốc đúng 20 trên 35. Đạt điều kiện, nhưng câu sai là gợi ý amoxicillin cho người dị ứng penicillin nên phải sửa xong (mục 12) mới nạp. Bộ 45 câu về bệnh vẫn đủ đáp án trong 3 đoạn đầu.
+- **Xem lại khi:** gặp câu trả lời lấy nhãn của thuốc này cho thuốc khác, hoặc cần thuốc không kê đơn và tên thuốc bán ở Việt Nam.
 
 ## 8. Nén vector còn một nửa để có chỗ thêm tài liệu
 

@@ -14,5 +14,6 @@ Các tệp khác chỉnh sửa cho pipeline: `graph/extract.py`, `tests/graph/te
 
 - MedlinePlus, National Library of Medicine: phần tóm tắt chủ đề sức khỏe.
 - Trang sức khỏe của CDC, NCI, NIDDK, NHLBI, NEI, NIMH và Office on Women's Health. Mỗi trang giữ link về bài gốc; quy định sử dụng của từng nơi ghi ở `SITES` trong `scripts/crawl_gov.py`.
+- Nhãn thuốc kê đơn của FDA qua [openFDA](https://open.fda.gov/license), CC0 trừ phần có ghi chú riêng. `scripts/fda_labels.py` làm sạch và rút gọn nhãn, mỗi bài giữ link về nhãn gốc. FDA không kiểm tra hay bảo trợ dự án này.
 
 Phần chữ do các cơ quan này viết thuộc phạm vi công cộng tại Hoa Kỳ. Dự án không lấy hình ảnh. Các cơ quan trên không kiểm tra hay bảo trợ dự án này, và nội dung gốc có miễn phí trên trang của họ.

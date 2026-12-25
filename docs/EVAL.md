@@ -32,6 +32,18 @@ Kết quả lần đầu, ngày 25/12/2026, kho 1.683 bài, GraphRAG bật:
 - **Điểm yếu lớn nhất là thiếu nguồn, không phải trả lời sai:** 51 câu app nói nguồn không có thông tin, chỉ 1 câu có ý sai. Câu sai khẳng định khói thuốc thụ động gây thoái hóa điểm vàng, suy ra từ tài liệu về hút thuốc chủ động.
 - **Câu hỏi về thuốc kém nhất:** đúng 4 trên 35 câu, vì kho chưa có nguồn riêng về thuốc.
 - **Thử thêm 758 bài từ nhãn thuốc FDA:** đúng 0,519 (54 câu), sai 0,029 (3 câu), không có nguồn 0,308, average 1,433. Riêng về thuốc đúng 0,571. 19 câu chuyển thành đúng, 3 câu đang đúng thì mất. Vì câu sai tăng nên đã gỡ khỏi app, lý do ở [DECISIONS.md](DECISIONS.md) mục 9. Lượt này chạy cùng thay đổi `ef_search` ở mục 10, và người chấm biết câu trả lời thuộc lượt nào.
+- **Kho hiện tại, 2.441 bài có nhãn thuốc FDA**, đo sau khi thêm lời khuyên cấp cứu bằng code (DECISIONS mục 11):
+
+| Nhóm | Số câu | Đúng (3 và 4) | Đúng và đủ (4) | Lạc ý (2) | Sai (1) | Không có nguồn (N) | average |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Tất cả | 104 | 0,529 | 0,240 | 0,163 | 0,010 | 0,298 | 1,462 |
+| Thuốc, thực phẩm bổ sung | 35 | 0,571 | 0,229 | 0,171 | 0,000 | 0,257 | 1,543 |
+| Còn lại | 69 | 0,507 | 0,246 | 0,159 | 0,014 | 0,319 | 1,420 |
+
+- **So với lần đầu:** 19 câu chuyển thành đúng, 2 câu đang đúng thì mất. Phần tăng gần như chỉ nằm ở câu hỏi về thuốc.
+- **Câu sai:** gợi ý amoxicillin cho người dị ứng penicillin. Đã sửa ở DECISIONS mục 12 và hỏi lại thì đúng, nhưng bảng giữ số trước khi sửa. Phần sửa chỉ tác động tới 2 trên 104 câu nên không đo lại cả bộ.
+- **Không hoàn toàn độc lập:** lỗi quá liều sắt và lỗi dị ứng đều lộ ra từ chính bộ này. Cách sửa được thử trên câu hỏi khác.
+- **Đo trên bản sao:** lượt này tìm trên máy cá nhân bằng cách quét toàn bộ vector và so khớp từ khóa gần giống PostgreSQL, để không đụng tới app thật khi chưa biết kết quả. App dùng chỉ mục HNSW nên có thể lệch vài câu.
 - Mỗi câu chỉ được chấm một lượt. Đáp án mẫu có từ năm 2017; câu hỏi tuổi tiêm vắc xin zona được chấm theo khuyến cáo hiện nay.
 
 Chạy: `python -m eval.qa.answers ask tra_loi.jsonl`, chấm vào file TSV, rồi `python -m eval.qa.answers score cham.tsv`. Đáp án gốc tải ở [trang của bộ dữ liệu](https://github.com/abachaa/LiveQA_MedicalTask_TREC2017), không chép vào repo vì có đoạn trích từ trang có bản quyền.
@@ -56,6 +68,7 @@ Chạy: `python -m eval.qa.answers ask tra_loi.jsonl`, chấm vào file TSV, r�
 - Câu hỏi được soạn từ chính các bài mới, và chốt trước khi nạp chúng. Số đo vì vậy cho biết kho có đủ chi tiết hay không, không phải tỷ lệ đúng với câu hỏi bất kỳ.
 - Cấu hình hiện tại được chọn sau khi xem các câu còn trượt của bộ này, nên dòng cuối lạc quan.
 - **Kiểm chứng trên câu hỏi mới:** 45 câu trong `eval/qa/deep_questions_new.jsonl`, về các bệnh không có trong bộ trên và chốt trước khi chạy lần nào. RAG và GraphRAG bằng nhau: fact@1 0,844, fact@3 1,000, fact@6 1,000. Bật graph không đổi hạng câu nào. Lượt đo đầu ra fact@1 0,889 nhưng phải bỏ vì graph đang được nạp dở lúc đo; câu hỏi được viết lại mỗi lượt nên fact@1 có thể dao động vài câu.
+- **Sau khi thêm nhãn thuốc FDA**, đo trên cơ sở dữ liệu của app: fact@1 0,889, fact@3 1,000, fact@6 1,000, bật graph vẫn không đổi. Ba lượt đo hợp lệ trước đó khi chưa có nhãn thuốc cho fact@1 từ 0,844 đến 0,933.
 - Cả hai bộ do AI soạn từ bài trong kho và mỗi câu chỉ hỏi một dữ kiện, nên quá dễ để so sánh tiếp. Bước tiếp theo là dùng bộ câu hỏi công khai.
 
 Chạy lại: `python -m eval.qa.deep ket_qua.jsonl`, dùng cùng biến môi trường với phần Chạy đánh giá. Thêm `--questions eval/qa/deep_questions_new.jsonl` để dùng bộ 45 câu. Không chỉnh cấu hình theo bộ này.
