@@ -18,7 +18,7 @@ Cách chấm được chốt trước khi chạy lần đầu:
 
 - **Chỉ số chính:** `correct` (điểm 3 và 4) và `wrong` (điểm 1). `average` theo cách tính của LiveQA: từ 0 đến 3, câu sai hoặc không trả lời được tính 0.
 - **Khi nào nhận một thay đổi:** `correct` tăng và `wrong` không tăng. Đếm số câu tốt lên và số câu kém đi; chênh dưới khoảng 10 câu thì coi là chưa đủ để kết luận.
-- **Chỉ dùng để báo cáo.** Tìm lỗi và chỉnh trên bộ train của LiveQA, không chỉnh theo bộ này.
+- **Chỉ dùng để báo cáo.** Tìm lỗi và chỉnh trên bộ khác, ví dụ MedInfo 2019, không chỉnh theo bộ này. Bộ train của LiveQA không có trong repo công khai của tác giả.
 - **Người chấm** là một mô hình AI (Claude), khác mô hình viết câu trả lời, có đáp án bên cạnh. Không phải chuyên gia y tế.
 
 Kết quả lần đầu, ngày 25/12/2026, kho 1.683 bài, GraphRAG bật:

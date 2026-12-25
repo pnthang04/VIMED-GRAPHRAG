@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     CHAT_AGENT_MODEL_NAME: str = "deepseek/deepseek-v4-flash"
     EMBEDDING_MODEL_NAME: str = "qwen/qwen3-embedding-8b"
     RERANK_MODEL_NAME: str = "qwen/qwen3-reranker-8b"
-    TEMPERATURE: float = 0.2
+    TEMPERATURE: float = 0
     CHAT_MAX_TOKENS: int = 800
     DAILY_CHAT_LIMIT: int = 100  # questions per UTC day for the whole app; 0 means no limit
     GRAPH_ENABLED: bool = True  # add knowledge graph facts to answers when the graph is loaded
