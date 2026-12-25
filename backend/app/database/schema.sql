@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS faqs (
     workspace_id TEXT NOT NULL REFERENCES workspaces(workspace_id) ON DELETE CASCADE,
     question TEXT NOT NULL,
     answer TEXT NOT NULL,
-    embedding vector(1536),
+    embedding halfvec(1536),
     PRIMARY KEY (workspace_id, id)
 );
 CREATE TABLE IF NOT EXISTS knowledge (
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS knowledge_chunks (
     knowledge_id TEXT NOT NULL,
     position INTEGER NOT NULL,
     content TEXT NOT NULL,
-    embedding vector(1536),
+    embedding halfvec(1536),
     PRIMARY KEY (workspace_id, knowledge_id, position),
     FOREIGN KEY (workspace_id, knowledge_id)
         REFERENCES knowledge(workspace_id, id) ON DELETE CASCADE
@@ -70,17 +70,28 @@ CREATE INDEX IF NOT EXISTS idx_conversations_workspace_updated
 CREATE INDEX IF NOT EXISTS idx_conversation_messages_conversation
     ON conversation_messages(workspace_id, conversation_id, created_at, id);
 ALTER TABLE conversations ADD COLUMN IF NOT EXISTS is_pinned BOOLEAN NOT NULL DEFAULT FALSE;
-ALTER TABLE faqs ADD COLUMN IF NOT EXISTS embedding vector(1536);
-ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS embedding vector(1536);
+ALTER TABLE faqs ADD COLUMN IF NOT EXISTS embedding halfvec(1536);
+ALTER TABLE knowledge_chunks ADD COLUMN IF NOT EXISTS embedding halfvec(1536);
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'faqs'::regclass AND attname = 'embedding' AND atttypid = 'vector'::regtype AND NOT attisdropped) THEN
+        DROP INDEX IF EXISTS idx_faqs_embedding;
+        ALTER TABLE faqs ALTER COLUMN embedding TYPE halfvec(1536) USING embedding::halfvec(1536);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'knowledge_chunks'::regclass AND attname = 'embedding' AND atttypid = 'vector'::regtype AND NOT attisdropped) THEN
+        DROP INDEX IF EXISTS idx_chunks_embedding;
+        ALTER TABLE knowledge_chunks ALTER COLUMN embedding TYPE halfvec(1536) USING embedding::halfvec(1536);
+    END IF;
+END $$;
 ALTER TABLE knowledge ADD COLUMN IF NOT EXISTS source_url TEXT;
 CREATE INDEX IF NOT EXISTS idx_faqs_search ON faqs
     USING GIN (to_tsvector('simple', question || ' ' || answer));
 CREATE INDEX IF NOT EXISTS idx_chunks_search ON knowledge_chunks
     USING GIN (to_tsvector('simple', content));
 CREATE INDEX IF NOT EXISTS idx_faqs_embedding ON faqs
-    USING hnsw (embedding vector_cosine_ops);
+    USING hnsw (embedding halfvec_cosine_ops);
 CREATE INDEX IF NOT EXISTS idx_chunks_embedding ON knowledge_chunks
-    USING hnsw (embedding vector_cosine_ops);
+    USING hnsw (embedding halfvec_cosine_ops);
 CREATE TABLE IF NOT EXISTS chat_daily (
     day DATE PRIMARY KEY,
     questions INTEGER NOT NULL

@@ -183,7 +183,7 @@ def reindex_knowledge(workspace_id: str, knowledge_id: str, content: str, expect
             return
         cursor.execute("DELETE FROM knowledge_chunks WHERE workspace_id = %s AND knowledge_id = %s", (workspace_id, knowledge_id))
         cursor.executemany(
-            "INSERT INTO knowledge_chunks (workspace_id, knowledge_id, position, content, embedding) VALUES (%s, %s, %s, %s, %s::vector)",
+            "INSERT INTO knowledge_chunks (workspace_id, knowledge_id, position, content, embedding) VALUES (%s, %s, %s, %s, %s::halfvec)",
             rows,
         )
         cursor.execute(
