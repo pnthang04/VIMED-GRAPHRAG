@@ -4,6 +4,17 @@ Ghi vì sao dự án làm như hiện tại, kể cả những thử nghiệm kh
 
 Mỗi mục gồm: vấn đề, lựa chọn và lý do, bằng chứng, cái giá phải trả, khi nào xem lại. Mục mới thêm lên đầu.
 
+## 8. Nén vector còn một nửa để có chỗ thêm tài liệu
+
+*25/12/2026, chưa áp dụng cho app*
+
+- **Vấn đề:** thêm khoảng 860 nhãn thuốc FDA ước tính đưa database từ 276 lên khoảng 470 MB, sát giới hạn 512 MB của gói miễn phí. Phần lớn dung lượng là vector và chỉ mục của chúng.
+- **Chọn:** kiểu `halfvec` của pgvector, mỗi số 2 byte thay vì 4. App tự chuyển bảng bài viết và FAQ khi khởi động; bảng graph chuyển bằng `graph/migrations/003_halfvec.sql`.
+- **Cách khác:** gói trả phí tốn tiền hằng tháng. Giảm số chiều vector phải tạo lại toàn bộ và có thể tìm kém đi. Bỏ graph giải phóng nhiều chỗ nhưng mất một phần chính của dự án.
+- **Bằng chứng:** 60 vector của graph làm câu tìm, so 15 đoạn gần nhất trên cùng dữ liệu khi quét toàn bộ: giữ nguyên 900 trên 900 đoạn, 890 đoạn giữ đúng thứ hạng. Chưa đo với chỉ mục HNSW và câu hỏi thật, sẽ đo lại sau khi áp dụng.
+- **Cái giá:** trong lúc chuyển, app có thể gián đoạn vài phút và trả lời không có graph.
+- **Xem lại khi:** kết quả truy xuất giảm sau khi áp dụng.
+
 ## 7. Dùng thước đo công khai trước khi làm lớn hơn
 
 *25/12/2026*

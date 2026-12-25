@@ -449,7 +449,7 @@ def post_faqs(workspace_id: str, body: FAQBatchInput):
             cursor.execute(
                 """
                 INSERT INTO faqs (id, workspace_id, question, answer, embedding)
-                VALUES (%s, %s, %s, %s, %s::vector)
+                VALUES (%s, %s, %s, %s, %s::halfvec)
                 ON CONFLICT (workspace_id, id) DO UPDATE
                 SET question = EXCLUDED.question, answer = EXCLUDED.answer, embedding = EXCLUDED.embedding
                 """,
@@ -527,7 +527,7 @@ async def import_faqs(workspace_id: str, file: UploadFile = File(...)):
             cursor.execute(
                 """
                 INSERT INTO faqs (id, workspace_id, question, answer, embedding)
-                VALUES (%s, %s, %s, %s, %s::vector)
+                VALUES (%s, %s, %s, %s, %s::halfvec)
                 ON CONFLICT (workspace_id, id) DO UPDATE
                 SET question = EXCLUDED.question, answer = EXCLUDED.answer, embedding = EXCLUDED.embedding
                 """,
@@ -554,7 +554,7 @@ def get_faqs(workspace_id: str):
 @router.put("/workspaces/{workspace_id}/faqs/{faq_id}")
 def put_faq(workspace_id: str, faq_id: str, body: FAQInput):
     embedding = embed_faq(workspace_id, body.question, body.answer)
-    if not execute("UPDATE faqs SET question = %s, answer = %s, embedding = %s::vector WHERE workspace_id = %s AND id = %s", (body.question, body.answer, embedding, workspace_id, faq_id)):
+    if not execute("UPDATE faqs SET question = %s, answer = %s, embedding = %s::halfvec WHERE workspace_id = %s AND id = %s", (body.question, body.answer, embedding, workspace_id, faq_id)):
         not_found("FAQ")
     return public(fetch_one("SELECT id, workspace_id, question, answer FROM faqs WHERE workspace_id = %s AND id = %s", (workspace_id, faq_id)))
 

@@ -2,7 +2,7 @@ import logging
 import time
 from collections import defaultdict
 
-from psycopg.errors import UndefinedColumn, UndefinedTable
+from psycopg.errors import UndefinedColumn, UndefinedFunction, UndefinedTable
 
 from app.config import (
     EMBEDDING_DIMENSIONS,
@@ -146,9 +146,9 @@ def _best(rows: list[dict]) -> list[dict]:
 
 def _dense_faqs(workspace_id: str, query_vector: str) -> list[dict]:
     return _vector_search(
-        f"""SELECT {FAQ_COLUMNS}, 1 - (embedding <=> %(vector)s::vector) AS score
+        f"""SELECT {FAQ_COLUMNS}, 1 - (embedding <=> %(vector)s::halfvec) AS score
            FROM faqs WHERE workspace_id = %(workspace)s AND embedding IS NOT NULL
-           ORDER BY embedding <=> %(vector)s::vector LIMIT %(limit)s""",
+           ORDER BY embedding <=> %(vector)s::halfvec LIMIT %(limit)s""",
         {"vector": query_vector, "workspace": workspace_id, "limit": CANDIDATE_LIMIT},
     )
 
@@ -157,10 +157,10 @@ def _dense_chunks(workspace_id: str, query_vector: str, articles: list[str] | No
     """Nearest chunks, only from the given articles when there are any."""
     only = "AND c.knowledge_id = ANY(%(articles)s)" if articles else ""
     return _vector_search(
-        f"""SELECT {CHUNK_COLUMNS}, 1 - (c.embedding <=> %(vector)s::vector) AS score
+        f"""SELECT {CHUNK_COLUMNS}, 1 - (c.embedding <=> %(vector)s::halfvec) AS score
            FROM {CHUNK_TABLES}
            WHERE c.workspace_id = %(workspace)s AND c.embedding IS NOT NULL {only}
-           ORDER BY c.embedding <=> %(vector)s::vector LIMIT %(limit)s""",
+           ORDER BY c.embedding <=> %(vector)s::halfvec LIMIT %(limit)s""",
         {"vector": query_vector, "workspace": workspace_id, "articles": articles, "limit": CANDIDATE_LIMIT},
     )
 
@@ -191,13 +191,13 @@ def _graph_edges(workspace_id: str, query_vector: str) -> list[dict]:
     """Facts one hop from the entities nearest to the question, best first.
 
     The graph has no workspace column. A fact is visible only in a workspace that holds the article
-    it was extracted from. Returns nothing when the graph was never loaded.
+    it was extracted from. Returns nothing when the graph was never loaded, or before migration 003 converts it.
     """
     try:
         rows = _vector_search(
             """WITH nodes AS MATERIALIZED (
                    SELECT id FROM graph_nodes WHERE embedding IS NOT NULL
-                   ORDER BY embedding <=> %(vector)s::vector LIMIT %(nodes)s
+                   ORDER BY embedding <=> %(vector)s::halfvec LIMIT %(nodes)s
                )
                SELECT s.name AS src, e.relation, d.name AS dst, left(e.evidence_text, %(evidence)s) AS evidence,
                       'knowledge' AS source, k.id AS source_id, k.title, k.source_url
@@ -206,12 +206,12 @@ def _graph_edges(workspace_id: str, query_vector: str) -> list[dict]:
                JOIN graph_nodes s ON s.id = e.src
                JOIN graph_nodes d ON d.id = e.dst
                WHERE e.src IN (SELECT id FROM nodes) OR e.dst IN (SELECT id FROM nodes)
-               ORDER BY (s.embedding <=> %(vector)s::vector) + (d.embedding <=> %(vector)s::vector), e.id
+               ORDER BY (s.embedding <=> %(vector)s::halfvec) + (d.embedding <=> %(vector)s::halfvec), e.id
                LIMIT %(edges)s""",
             {"vector": query_vector, "workspace": workspace_id, "nodes": GRAPH_NODES,
              "evidence": EVIDENCE_LENGTH, "edges": GRAPH_EDGES},
         )
-    except (UndefinedTable, UndefinedColumn):
+    except (UndefinedTable, UndefinedColumn, UndefinedFunction):
         return []
     unique = {}  # several articles can state the same fact
     for row in rows:

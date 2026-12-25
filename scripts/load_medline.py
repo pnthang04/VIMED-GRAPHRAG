@@ -169,7 +169,7 @@ def load_articles(url, articles, embed):
                         (WORKSPACE, [a["id"] for a in batch]))
             cur.executemany(
                 "INSERT INTO knowledge_chunks (workspace_id, knowledge_id, position, content, embedding) "
-                "VALUES (%s, %s, %s, %s, %s::vector)",
+                "VALUES (%s, %s, %s, %s, %s::halfvec)",
                 [(WORKSPACE, *chunk, vector) for chunk, vector in zip(chunks, vectors)])
 
 
@@ -197,7 +197,7 @@ def load_nodes_and_edges(url, records, embed):
         batch = names[start:start + TEXTS_PER_REQUEST]
         vectors = embed([name for name, _ in batch])
         with connect(url) as conn, conn.cursor() as cur:
-            cur.executemany("UPDATE graph_nodes SET embedding = %s::vector WHERE id = ANY(%s)",
+            cur.executemany("UPDATE graph_nodes SET embedding = %s::halfvec WHERE id = ANY(%s)",
                             [(vector, ids) for vector, (_, ids) in zip(vectors, batch)])
 
 

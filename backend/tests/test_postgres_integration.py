@@ -87,13 +87,13 @@ def add_article(workspace, article, embedding):
         "INSERT INTO knowledge (id, workspace_id, type, title, content, status, source_url) VALUES (%s, %s, 'text', %s, %s, 'ready', %s)",
         (article, workspace, article.title(), article, f"https://example.org/{article}"))
     postgres.execute(
-        "INSERT INTO knowledge_chunks (workspace_id, knowledge_id, position, content, embedding) VALUES (%s, %s, 0, %s, %s::vector)",
+        "INSERT INTO knowledge_chunks (workspace_id, knowledge_id, position, content, embedding) VALUES (%s, %s, 0, %s, %s::halfvec)",
         (workspace, article, f"About {article}", embedding))
 
 
 def add_fact(article, src, dst, embedding):
     ids = [postgres.fetch_one(
-        "INSERT INTO graph_nodes (name, type, embedding) VALUES (%s, 'other', %s::vector) "
+        "INSERT INTO graph_nodes (name, type, embedding) VALUES (%s, 'other', %s::halfvec) "
         "ON CONFLICT (name, type) DO UPDATE SET name = EXCLUDED.name RETURNING id", (name, embedding))["id"]
         for name in (src, dst)]
     postgres.execute(
@@ -187,3 +187,41 @@ def test_connections_are_reused_and_dead_ones_replaced(client):
     with psycopg.connect(os.environ["TEST_DATABASE_URL"], autocommit=True) as admin:
         admin.execute("SELECT pg_terminate_backend(%s, 5000)", (first,))
     assert postgres.fetch_one("SELECT pg_backend_pid() AS pid")["pid"] != first
+
+
+def test_halfvec_migration_preserves_rows_and_indexes(client):
+    schema_sql = (Path(__file__).parents[1] / "app" / "database" / "schema.sql").read_text(encoding="utf-8")
+    with psycopg.connect(postgres.DATABASE_URL) as conn:
+        conn.execute(schema_sql)
+        for table, index in (("faqs", "idx_faqs_embedding"), ("knowledge_chunks", "idx_chunks_embedding")):
+            conn.execute(f"DROP INDEX {index}")
+            conn.execute(f"ALTER TABLE {table} ALTER COLUMN embedding TYPE vector(1536) USING embedding::vector(1536)")
+            conn.execute(f"CREATE INDEX {index} ON {table} USING hnsw (embedding vector_cosine_ops)")
+        conn.execute("INSERT INTO workspaces (workspace_id, system_prompt) VALUES ('w', '')")
+        conn.execute("INSERT INTO faqs (id, workspace_id, question, answer, embedding) VALUES ('f', 'w', 'q', 'a', %s::vector)", (vector(1, 0),))
+        conn.execute("INSERT INTO knowledge (id, workspace_id, type, title, status) VALUES ('k', 'w', 'text', 't', 'ready')")
+        conn.execute("INSERT INTO knowledge_chunks (workspace_id, knowledge_id, position, content, embedding) VALUES ('w', 'k', 0, 'c', %s::vector)", (vector(1, 0),))
+        for migration in MIGRATIONS[:2]:
+            conn.execute(migration.read_text(encoding="utf-8"))
+        conn.execute("INSERT INTO graph_nodes (name, type, embedding) VALUES ('n', 'other', %s::vector)", (vector(1, 0),))
+        for table, key, expected in (("faqs", "id", "f"), ("knowledge_chunks", "knowledge_id", "k"), ("graph_nodes", "name", "n")):
+            assert conn.execute(f"SELECT {key} FROM {table} ORDER BY embedding <=> %s::vector LIMIT 1", (vector(1, 0),)).fetchone()[0] == expected
+        conn.execute(schema_sql)
+        conn.execute(MIGRATIONS[2].read_text(encoding="utf-8"))
+        indexes = ["idx_faqs_embedding", "idx_chunks_embedding", "idx_graph_nodes_embedding"]
+        index_files = "SELECT relname, oid, relfilenode FROM pg_class WHERE relname = ANY(%s) AND pg_table_is_visible(oid) ORDER BY relname"
+        before = conn.execute(index_files, (indexes,)).fetchall()
+        assert len(before) == 3
+        for table, key, expected in (("faqs", "id", "f"), ("knowledge_chunks", "knowledge_id", "k"), ("graph_nodes", "name", "n")):
+            assert conn.execute(f"SELECT {key} FROM {table} ORDER BY embedding <=> %s::halfvec LIMIT 1", (vector(1, 0),)).fetchone()[0] == expected
+            assert conn.execute("SELECT format_type(atttypid, atttypmod) FROM pg_attribute WHERE attrelid = %s::regclass AND attname = 'embedding'", (table,)).fetchone()[0] == "halfvec(1536)"
+        conn.execute(schema_sql)
+        for migration in MIGRATIONS:
+            conn.execute(migration.read_text(encoding="utf-8"))
+        assert conn.execute(index_files, (indexes,)).fetchall() == before
+
+
+def test_answers_without_the_graph_until_its_vectors_are_converted(client):
+    for migration in MIGRATIONS[:2]:
+        postgres.execute(migration.read_text(encoding="utf-8"), None)
+    assert rag_service._graph_edges("left", vector(1, 0)) == []
