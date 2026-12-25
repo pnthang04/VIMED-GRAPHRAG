@@ -4,6 +4,17 @@ Ghi vì sao dự án làm như hiện tại, kể cả những thử nghiệm kh
 
 Mỗi mục gồm: vấn đề, lựa chọn và lý do, bằng chứng, cái giá phải trả, khi nào xem lại. Mục mới thêm lên đầu.
 
+## 9. Lấy nhãn thuốc của FDA làm nguồn về thuốc
+
+*25/12/2026, chưa đưa lên app*
+
+- **Vấn đề:** app chỉ đúng 4 trên 35 câu hỏi về thuốc của LiveQA, vì kho chưa có nguồn riêng về thuốc.
+- **Chọn:** nhãn thuốc kê đơn qua [openFDA](https://open.fda.gov/license), CC0 trừ phần có ghi chú riêng. Lấy các tên thuốc một hoạt chất trong 1.000 tên có nhiều nhãn nhất, không chọn theo câu hỏi kiểm tra. Mỗi hoạt chất và đường dùng giữ một nhãn. Mỗi đoạn mở đầu bằng tên thuốc và tên mục để không nhầm thuốc này với thuốc khác.
+- **Cách khác:** trang thuốc của MedlinePlus dễ đọc hơn nhưng nội dung thuộc bản quyền của ASHP.
+- **Bằng chứng:** 864 nhãn thành 761 bài. Khi soát, quy tắc làm sạch đầu tiên xóa nhầm khoảng 2.000 con số trong bảng kết quả và một đoạn dài 5.500 ký tự, đã sửa và có test. Chưa đo ảnh hưởng tới câu trả lời.
+- **Cái giá:** mỗi mục chỉ giữ khoảng 500 từ đầu, nên thiếu chi tiết nằm sâu trong nhãn. Số đoạn về thuốc nhiều hơn hẳn số đoạn về bệnh, có thể lấn chỗ khi tìm. Chưa có thuốc không kê đơn. Nhãn viết cho nhân viên y tế và theo quy định của Mỹ.
+- **Chỉ giữ khi:** số câu đúng của LiveQA tăng, số câu sai không tăng, và bộ 45 câu về bệnh không kém đi.
+
 ## 8. Nén vector còn một nửa để có chỗ thêm tài liệu
 
 *25/12/2026, chưa áp dụng cho app*

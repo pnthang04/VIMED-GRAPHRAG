@@ -76,10 +76,14 @@ def chunk_text(text, size=1200, overlap=150):
     return chunks + ["".join(current).strip()] if current else chunks
 
 
+def article_chunks(article):
+    return article["chunks"] if "chunks" in article else chunk_text(article["summary"])
+
+
 def changed_articles(articles, stored):
     """Articles that differ from stored: {id: (title, content, source_url, embedded chunks)}."""
     return [a for a in articles
-            if stored.get(a["id"]) != (a["title"], a["summary"], a["source_url"], chunk_text(a["summary"]))]
+            if stored.get(a["id"]) != (a["title"], a["summary"], a["source_url"], article_chunks(a))]
 
 
 def edges(record):
@@ -97,7 +101,7 @@ def in_batches(articles):
     batch, texts = [], 0
     for article in articles:
         batch.append(article)
-        texts += len(chunk_text(article["summary"]))
+        texts += len(article_chunks(article))
         if texts >= TEXTS_PER_REQUEST:
             yield batch
             batch, texts = [], 0
@@ -155,7 +159,7 @@ def load_articles(url, articles, embed):
     changed = changed_articles(articles, {row[0]: row[1:] for row in rows})
     print(f"articles: {len(changed)} to load, {len(articles) - len(changed)} unchanged", flush=True)
     for batch in in_batches(changed):
-        chunks = [(a["id"], position, text) for a in batch for position, text in enumerate(chunk_text(a["summary"]))]
+        chunks = [(a["id"], position, text) for a in batch for position, text in enumerate(article_chunks(a))]
         vectors = embed([text for _, _, text in chunks])
         with connect(url) as conn, conn.cursor() as cur:
             cur.executemany(
@@ -203,7 +207,7 @@ def load_nodes_and_edges(url, records, embed):
 
 def dry_run(articles, records):
     usable = [r for r in records if r.get("status", "ok") == "ok"]
-    chunks = [chunk for a in articles for chunk in chunk_text(a["summary"])]
+    chunks = [chunk for a in articles for chunk in article_chunks(a)]
     nodes = {normalize(Entity(e["name"], e["type"])) for r in usable for e in r["entities"]}
     found = {(*edge, r["source_url"]) for r in usable for edge in edges(r)}
     linked = {node for src, _, dst, _ in found for node in (src, dst)}
