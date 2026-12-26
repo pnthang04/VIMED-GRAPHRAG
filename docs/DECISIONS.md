@@ -14,7 +14,8 @@ Mỗi mục gồm: vấn đề, lựa chọn và lý do, bằng chứng, cái gi
 - **Cách khác:** giữ 15 đoạn và chỉ giới hạn số đoạn mỗi bài thì vẫn mất câu trên. Giới hạn 2 đoạn mỗi bài thì mất một câu khác. Bỏ các trang xét nghiệm thì mất luôn nội dung có ích.
 - **Điều kiện giữ, chốt trước khi đo:** LiveQA đúng trên 55 câu, sai không quá 1 câu, 36 câu và 45 câu về bệnh không mất đáp án trong 6 đoạn đầu.
 - **Bằng chứng, đo trên bản sao ở máy:** LiveQA đúng 61 câu, sai 0 câu, không có nguồn còn 21 câu. 81 trên 81 câu về bệnh có đáp án trong 3 đoạn đầu. So với lượt trước có 8 câu chuyển thành đúng, 2 câu đang đúng thì mất. Mức chênh này dưới 10 câu nên theo quy ước trong [EVAL.md](EVAL.md) là chưa đủ để kết luận chắc, và một trong 8 câu là nhờ mục 12.
-- **Cái giá:** mỗi câu hỏi tốn khoảng 0,0022 USD, trước đó khoảng 0,0014 USD. Các bài mới chưa có graph.
+- **Sau khi nạp vào app:** 81 trên 81 câu về bệnh vẫn có đáp án trong 3 đoạn đầu. Với 45 câu mới, tỷ lệ đáp án đứng đầu giảm từ 0,911 xuống 0,800.
+- **Cái giá:** mỗi câu hỏi tốn khoảng 0,0022 USD, trước đó khoảng 0,0014 USD. Các bài mới chưa có graph. Cơ sở dữ liệu tăng từ 325 lên 476 MB, trong khi ước tính trước khi nạp là 405 MB. Ước tính sai vì mỗi vector được lưu cả trong bảng lẫn trong chỉ mục HNSW, tổng cộng gần 10 KB một đoạn. Gói miễn phí có 512 MB nên phải giảm dung lượng trước khi thêm tài liệu.
 - **Xem lại khi:** kho lại tăng vài lần, hoặc cần giảm chi phí.
 
 ## 13. Câu hỏi cấp cứu chỉ dùng nguồn đúng chất, không có thì in câu cố định

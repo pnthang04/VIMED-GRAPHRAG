@@ -53,7 +53,7 @@ Kết quả lần đầu, ngày 25/12/2026, kho 1.683 bài, GraphRAG bật:
 - **So với kho 2.441 bài:** 8 câu chuyển thành đúng, 2 câu đang đúng thì mất. Dưới 10 câu nên chưa đủ để kết luận chắc. Một trong 8 câu là câu dị ứng penicillin, đúng nhờ phần sửa ở mục 12 chứ không nhờ bài mới.
 - **Không có câu bị chấm sai không có nghĩa là app luôn đúng:** nhiều câu trả lời còn thiếu ý, và người chấm không phải chuyên gia y tế.
 - **Không hoàn toàn độc lập:** lỗi quá liều sắt và lỗi dị ứng đều lộ ra từ chính bộ này. Cách sửa được thử trên câu hỏi khác.
-- **Đo trên bản sao:** lượt này tìm trên máy cá nhân bằng cách quét toàn bộ vector và so khớp từ khóa gần giống PostgreSQL, để không đụng tới app thật khi chưa biết kết quả. App dùng chỉ mục HNSW nên có thể lệch vài câu.
+- **Đo trên bản sao:** các lượt có nhãn thuốc tìm trên máy cá nhân bằng cách quét toàn bộ vector và so khớp từ khóa gần giống PostgreSQL, để không đụng tới app thật khi chưa biết kết quả. App dùng chỉ mục HNSW nên có thể lệch vài câu.
 - Mỗi câu chỉ được chấm một lượt. Đáp án mẫu có từ năm 2017; câu hỏi tuổi tiêm vắc xin zona được chấm theo khuyến cáo hiện nay.
 
 Chạy: `python -m eval.qa.answers ask tra_loi.jsonl`, chấm vào file TSV, rồi `python -m eval.qa.answers score cham.tsv`. Đáp án gốc tải ở [trang của bộ dữ liệu](https://github.com/abachaa/LiveQA_MedicalTask_TREC2017), không chép vào repo vì có đoạn trích từ trang có bản quyền.
@@ -70,13 +70,14 @@ Chạy: `python -m eval.qa.answers ask tra_loi.jsonl`, chấm vào file TSV, r�
 | | GraphRAG | 0,333 | 0,361 | 0,389 |
 | Thêm 666 bài đầy đủ của CDC và NIH | RAG | 0,917 | 0,972 | 0,972 |
 | | GraphRAG | 0,861 | 0,944 | 0,944 |
-| **Graph chỉ bổ sung, rerank đọc 15 đoạn (hiện tại)** | RAG | 0,944 | 1,000 | 1,000 |
+| **Graph chỉ bổ sung, rerank đọc 15 đoạn, kho 1.683 bài** | RAG | 0,944 | 1,000 | 1,000 |
 | | GraphRAG | 0,972 | 1,000 | 1,000 |
 
 - **Bài đầy đủ là thay đổi có tác dụng rõ nhất.** Bài tóm tắt thường không có ngưỡng xét nghiệm, tên thuốc hay khoảng cách giữa hai lần khám.
 - **Graph từng làm mất đáp án.** Trước đây đoạn văn từ graph là bảng xếp hạng thứ ba khi trộn, nên có thể đẩy đoạn đúng ra khỏi danh sách rerank. Nay danh sách của RAG được giữ nguyên, graph thêm tối đa 3 đoạn.
 - Câu hỏi được soạn từ chính các bài mới, và chốt trước khi nạp chúng. Số đo vì vậy cho biết kho có đủ chi tiết hay không, không phải tỷ lệ đúng với câu hỏi bất kỳ.
-- Cấu hình hiện tại được chọn sau khi xem các câu còn trượt của bộ này, nên dòng cuối lạc quan.
+- Cấu hình ở dòng cuối được chọn sau khi xem các câu còn trượt của bộ này, nên dòng đó lạc quan.
+- **Kho hiện tại, 4.734 bài**, đo trên cơ sở dữ liệu của app ngày 26/12/2026: 36 câu của bộ này ra fact@1 0,889, fact@3 và fact@6 đều 1,000. 45 câu mới bên dưới ra fact@1 0,800, fact@3 và fact@6 đều 1,000. Không câu nào mất đáp án, nhưng đáp án ít đứng đầu hơn: ngay trước khi nạp, 45 câu này có fact@1 0,911. Bật graph không đổi kết quả.
 - **Kiểm chứng trên câu hỏi mới:** 45 câu trong `eval/qa/deep_questions_new.jsonl`, về các bệnh không có trong bộ trên và chốt trước khi chạy lần nào. RAG và GraphRAG bằng nhau: fact@1 0,844, fact@3 1,000, fact@6 1,000. Bật graph không đổi hạng câu nào. Lượt đo đầu ra fact@1 0,889 nhưng phải bỏ vì graph đang được nạp dở lúc đo; câu hỏi được viết lại mỗi lượt nên fact@1 có thể dao động vài câu.
 - **Sau khi thêm nhãn thuốc FDA**, đo trên cơ sở dữ liệu của app: fact@1 0,889, fact@3 1,000, fact@6 1,000, bật graph vẫn không đổi. Ba lượt đo hợp lệ trước đó khi chưa có nhãn thuốc cho fact@1 từ 0,844 đến 0,933.
 - Cả hai bộ do AI soạn từ bài trong kho và mỗi câu chỉ hỏi một dữ kiện, nên quá dễ để so sánh tiếp. Bước tiếp theo là dùng bộ câu hỏi công khai.
