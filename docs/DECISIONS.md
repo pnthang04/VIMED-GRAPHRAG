@@ -4,6 +4,18 @@ Ghi vì sao dự án làm như hiện tại, kể cả những thử nghiệm kh
 
 Mỗi mục gồm: vấn đề, lựa chọn và lý do, bằng chứng, cái giá phải trả, khi nào xem lại. Mục mới thêm lên đầu.
 
+## 17. Giữ số có căn cứ và tìm thuốc theo tên thương mại lẫn hoạt chất
+
+*27/12/2026*
+
+- **Vấn đề** xuất hiện khi nguồn ghi `12,000 to 500,000 USP units` và bộ lọc bỏ câu trả lời ghi `12.000 đến 500.000 đơn vị quốc tế`. Hỏi `wellbutrin xl 150` thì câu nhắc lại `150 mg` cũng bị bỏ nếu nguồn thiếu số đó. Thông báo cũ gọi cả dung tích bàng quang là liều thuốc. Câu lệnh viết lại chưa yêu cầu thêm hoạt chất khi người dùng gõ tên thương mại, trong khi kho xếp nhãn theo hoạt chất.
+- **Chọn** nhận thêm `USP units`, `international units`, `I.U.` và `đơn vị quốc tế` ở cả nguồn lẫn câu trả lời. Chỉ tin nhắn mới nhất của người dùng được bổ sung số đứng riêng, và không tính số chỉ tuổi, thời gian hay số lần: "bé 5 tuổi" không được phép làm lọt câu tự nghĩ ra "5 ml". Thông báo nói rõ câu bị bỏ vì số không có trong nguồn và nhắc hỏi bác sĩ hoặc dược sĩ về liều thuốc. Câu lệnh viết lại giữ tên thương mại và thêm hoạt chất khi biết, kể cả với thuốc bán ở Việt Nam.
+- **Cách khác** là giữ bộ lọc cũ và chấp nhận mất các câu trên. Nhận mọi số đứng riêng từ nguồn hoặc lịch sử dễ lấy nhầm số đếm làm liều. Bảng tên thương mại và hoạt chất có thể tra được cách ghép tên nhưng cần nguồn đáng tin và công cập nhật.
+- **Điều kiện giữ** là lọc đúng các ví dụ trên và vẫn bỏ câu có lượng tự thêm, kể cả khi con số đứng riêng trong nguồn hoặc lịch sử. Các test viết lại câu hỏi và quy tắc `LIST` phải qua.
+- **Bằng chứng** từ lượt kiểm tra tập trung trước khi sửa gồm 7 ca lỗi và 11 ca qua. Sau khi sửa, 232 ca backend chạy tại máy qua với stub cho `pgvector`, `langchain_text_splitters` và `markitdown`. Riêng 18 ca bộ lọc cũng qua khi chạy không có stub. Các ca dùng `TestClient` bị kẹt khi asyncio tạo cặp socket. Chưa chạy tích hợp PostgreSQL và test LangSmith. Các ví dụ dùng để kiểm tra lỗi. Chạy câu lệnh mới trên mô hình thật với 8 câu: cả 5 tên thương mại (Lipitor, Panadol, Augmentin, Glucophage, Nexium) được thêm đúng hoạt chất, một tên thuốc bịa không bị đoán bừa, và quy tắc `LIST` vẫn chạy đúng. Chưa chấm câu trả lời cuối cùng.
+- **Cái giá** của việc so theo giá trị số là một số người dùng gõ có thể trùng với lượng mang đơn vị khác. Tách câu sau `I.U.` dựa vào chữ hoa ở đầu phần tiếp theo. Việc ghép tên thuốc vẫn phụ thuộc vào kiến thức của mô hình.
+- **Xem lại khi** gặp số trùng làm lọt câu, thấy bộ lọc cắt sai ở dấu chấm của đơn vị, hoặc có bộ câu hỏi độc lập về tên thương mại để chấm cả truy xuất lẫn câu trả lời.
+
 ## 16. Graph trả lời câu hỏi ngược: những bệnh nào gây triệu chứng này
 
 *27/12/2026*
