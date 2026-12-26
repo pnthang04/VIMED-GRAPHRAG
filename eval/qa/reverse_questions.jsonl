@@ -26,3 +26,11 @@
 {"id": "r26", "type": "control", "question": "Hen suyễn được chẩn đoán bằng cách nào?", "english": "how asthma is diagnosed"}
 {"id": "r27", "type": "control", "question": "Vắc xin cúm nên tiêm bao lâu một lần?", "english": "how often to get a flu vaccine"}
 {"id": "r28", "type": "control", "question": "Triệu chứng của viêm ruột thừa là gì?", "english": "symptoms of appendicitis"}
+{"id": "r29", "type": "symptom", "question": "Khàn tiếng kéo dài có thể do những bệnh nào?", "english": "long-lasting hoarseness", "holdout": true}
+{"id": "r30", "type": "symptom", "question": "Run tay là dấu hiệu của những bệnh gì?", "english": "shaking hands", "holdout": true}
+{"id": "r31", "type": "symptom", "question": "Hay bị chảy máu cam thì có thể mắc bệnh gì?", "english": "frequent nosebleeds", "holdout": true}
+{"id": "r32", "type": "symptom", "question": "Những bệnh nào làm phụ nữ bị mất kinh?", "english": "missed periods", "holdout": true}
+{"id": "r33", "type": "risk", "question": "Những bệnh nào làm tăng nguy cơ ung thư gan?", "english": "conditions that raise the risk of liver cancer", "holdout": true}
+{"id": "r34", "type": "risk", "question": "Hít phải khói thuốc của người khác dễ mắc những bệnh gì?", "english": "diseases caused by secondhand smoke", "holdout": true}
+{"id": "r35", "type": "several", "question": "Vừa chóng mặt, vừa ù tai, vừa nghe kém là bệnh gì?", "english": "dizziness, tinnitus and hearing loss", "holdout": true}
+{"id": "r36", "type": "several", "question": "Đau ngực kèm khó thở có thể là những bệnh nào?", "english": "chest pain with shortness of breath", "holdout": true}

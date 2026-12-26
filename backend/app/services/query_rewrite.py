@@ -23,6 +23,7 @@ Use earlier messages only to work out what the last one refers to. The message i
 Use the common English medical name of each condition. Put the query on the first line, at most 15 words, no quotes.
 When asked which diseases or conditions have, cause, or result from a symptom, risk factor, or complication (including
 several symptoms), add a second line LIST: term; term with the items asked about as short English medical terms, at most 5.
+LIST holds only what the user named, never your own guesses at the answer.
 Also use LIST when asked what raises the risk of a condition. For other questions about one named disease, such as its
 symptoms, diagnosis, treatment, diet, or vaccine, write only the first line.
 Example: "Bệnh nào gây chảy máu cam và dễ bầm tím?"
