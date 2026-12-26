@@ -4,6 +4,20 @@ Ghi vì sao dự án làm như hiện tại, kể cả những thử nghiệm kh
 
 Mỗi mục gồm: vấn đề, lựa chọn và lý do, bằng chứng, cái giá phải trả, khi nào xem lại. Mục mới thêm lên đầu.
 
+## 16. Graph trả lời câu hỏi ngược: những bệnh nào gây triệu chứng này
+
+*27/12/2026*
+
+- **Vấn đề:** các lần đo trước kết luận bật graph không đổi gì, vì chỉ chấm đoạn văn tìm được, trong khi graph đưa thêm quan hệ vào câu trả lời. So câu trả lời khi tắt và bật graph thì graph có ích ở câu hỏi ngược như "những bệnh nào làm mắt nhìn đôi". Nhưng app chỉ lấy 8 quan hệ gần câu hỏi nhất: graph nối 15 bệnh với đổ mồ hôi đêm mà câu trả lời thiếu bệnh lao.
+- **Chọn:** lượt viết lại câu hỏi nêu thêm triệu chứng hoặc nguy cơ được hỏi. App tìm các tên gần nghĩa trong graph (độ giống từ 0,90), gom tối đa 20 bệnh, xếp bệnh khớp nhiều triệu chứng lên đầu. Đoạn văn và rerank không đổi.
+- **Ngưỡng 0,90:** chọn trên 12 từ không có trong bộ câu hỏi. Ở 0,75, "mất khứu giác" bị coi là gần "chán ăn" (0,83).
+- **Cách khác:** tăng giới hạn 8 cho mọi câu hỏi. Tốn thêm prompt ở cả câu không cần, và vẫn không biết bệnh nào khớp nhiều triệu chứng.
+- **Bằng chứng:** bảng trong [EVAL.md](EVAL.md), phần Câu hỏi ngược.
+- **Ảnh hưởng tới câu khác:** câu lệnh viết lại đổi nên đã đo lại 81 câu về bệnh. Không câu nào mất đáp án trong 6 đoạn app đọc, một câu trong bộ 36 câu tụt khỏi 3 đoạn đầu (fact@3 từ 1,000 xuống 0,972).
+- **Sửa sau khi xem kết quả lần đầu:** mô hình bỏ bệnh có trong đoạn văn, dịch sai tên bệnh, và coi lời khuyên "tránh khói thuốc" là nguyên nhân gây bệnh. Đã sửa câu lệnh, bỏ câu trích là lời khuyên, và gỡ 4 quan hệ sai về thiếu hụt alpha-1 antitrypsin.
+- **Cái giá:** không thêm lượt gọi mô hình. Prompt dài hơn, tối đa 30 quan hệ. Quan hệ do mô hình trích nên vẫn có thể sai.
+- **Xem lại khi:** nạp graph cho 3.717 bài chưa có, hoặc có người trong ngành y chấm.
+
 ## 15. Không rút ngắn vector
 
 *27/12/2026*

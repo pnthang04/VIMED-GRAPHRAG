@@ -91,14 +91,14 @@ def add_article(workspace, article, embedding):
         (workspace, article, f"About {article}", embedding))
 
 
-def add_fact(article, src, dst, embedding):
+def add_fact(article, src, dst, embedding, *, dst_embedding=None, relation="has_symptom", evidence=None):
     ids = [postgres.fetch_one(
         "INSERT INTO graph_nodes (name, type, embedding) VALUES (%s, 'other', %s::halfvec) "
-        "ON CONFLICT (name, type) DO UPDATE SET name = EXCLUDED.name RETURNING id", (name, embedding))["id"]
-        for name in (src, dst)]
+        "ON CONFLICT (name, type) DO UPDATE SET name = EXCLUDED.name RETURNING id", (name, value))["id"]
+        for name, value in ((src, embedding), (dst, dst_embedding or embedding))]
     postgres.execute(
-        "INSERT INTO graph_edges (src, dst, relation, evidence_text, source_url, doc_id) VALUES (%s, %s, 'has_symptom', %s, %s, %s)",
-        (*ids, f"{src} causes {dst}", f"https://example.org/{article}", article))
+        "INSERT INTO graph_edges (src, dst, relation, evidence_text, source_url, doc_id) VALUES (%s, %s, %s, %s, %s, %s)",
+        (*ids, relation, evidence or f"{src} causes {dst}", f"https://example.org/{article}", article))
 
 
 def test_workspace_and_vector_search(client, provider):
@@ -121,6 +121,64 @@ def test_workspace_and_vector_search(client, provider):
     assert client.post("/api/v1/workspaces/left/faqs", json=faq).status_code == 201
     answer = client.post("/api/v1/chat", json={"workspace_id": "left", "message": "Cúm là gì?"}).json()
     assert {"title": "Cúm là gì?", "source_url": None} in answer["sources"] and len(answer["sources"]) == 2
+
+
+def test_reverse_graph_matches_terms_and_respects_workspace(client, provider, monkeypatch):
+    for workspace in ("left", "right"):
+        assert client.post("/api/v1/workspaces", json={"workspace_id": workspace}).status_code == 201
+    for migration in MIGRATIONS:
+        postgres.execute(migration.read_text(encoding="utf-8"), None)
+
+    symptom, joint, condition, smoke = vector(1, 0), vector(0, 1), vector(-1, 0), vector(0, -1)
+    names = [f"condition {index:02}" for index in range(12)]
+    for index, name in enumerate(names):
+        add_article("left", name, symptom)
+        add_fact(name, name, "night sweats", vector(-1, -1) if index else condition,
+                 dst_embedding=symptom, evidence="x" * 180)
+    add_fact(names[-1], names[-1], "joint pain", vector(-1, -1), dst_embedding=joint)
+    add_fact(names[0], names[0], "smoke exposure", condition, dst_embedding=smoke, relation="has_risk_factor")
+    add_fact(names[1], names[1], "smoke exposure", vector(-1, -1), dst_embedding=smoke, relation="has_risk_factor",
+             evidence="Avoid smoke exposure")  # advice does not make it a cause
+    add_fact(names[0], "night sweats alias", "night sweats", symptom)
+    add_fact(names[0], "unrelated condition", "other finding", vector(-1, -1), dst_embedding=vector(1, -1))
+    add_article("right", "private", symptom)
+    add_fact("private", "private condition", "night sweats", vector(-1, -1), dst_embedding=symptom)
+
+    vectors = {"search": symptom, "night sweats": symptom, "joint pain": joint,
+               names[0]: condition, "smoke exposure": smoke}
+    batches = []
+
+    def embed(workspace, texts, *args):
+        batches.append(texts)
+        return [json.loads(vectors[text]) for text in texts]
+
+    monkeypatch.setattr(rag_service, "embed_texts", embed)
+
+    def retrieve(*terms):
+        return rag_service.retrieve("left", "question", "knowledge", graph=True, search="search", terms=terms)
+
+    plain, old_facts = retrieve()
+    assert old_facts == rag_service._graph_edges("left", symptom)[:rag_service.GRAPH_FACTS]
+    assert len(old_facts) == 8
+
+    passages, facts = retrieve("night sweats")
+    assert batches == [["search"], ["search", "night sweats"]]
+    assert passages == plain
+    reverse = [fact for fact in facts if fact.get("reverse")]
+    assert facts[:12] == reverse
+    assert [fact["src"] for fact in reverse] == names
+    assert all(fact["dst"] == "night sweats" and fact["evidence"] == "x" * 160 for fact in reverse)
+    assert all(fact["source_id"] != "private" for fact in facts)
+    assert len({(fact["src"], fact["relation"], fact["dst"]) for fact in facts}) == len(facts)
+
+    _, facts = retrieve("night sweats", "joint pain")
+    assert [fact["src"] for fact in facts[:2]] == [names[-1], names[-1]]
+    assert {fact["dst"] for fact in facts[:2]} == {"night sweats", "joint pain"}
+    for term in (names[0], "smoke exposure"):
+        _, facts = retrieve(term)
+        reverse = [fact for fact in facts if fact.get("reverse")]
+        assert [(fact["src"], fact["relation"], fact["dst"]) for fact in reverse] == [
+            (names[0], "has_risk_factor", "smoke exposure")]
 
 
 def test_dense_chunks_caps_each_article_before_limiting_candidates(client):
@@ -250,3 +308,4 @@ def test_answers_without_the_graph_until_its_vectors_are_converted(client):
     for migration in MIGRATIONS[:2]:
         postgres.execute(migration.read_text(encoding="utf-8"), None)
     assert rag_service._graph_edges("left", vector(1, 0)) == []
+    assert rag_service._reverse_facts("left", [vector(1, 0)]) == []

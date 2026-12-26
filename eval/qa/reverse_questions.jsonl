@@ -1,0 +1,36 @@
+{"id": "r01", "type": "symptom", "question": "Những bệnh nào có thể gây tê hoặc kiến bò ở tay chân?", "english": "numbness or tingling in the hands or feet"}
+{"id": "r02", "type": "symptom", "question": "Đi tiểu ra máu có thể là dấu hiệu của những bệnh nào?", "english": "blood in the urine"}
+{"id": "r03", "type": "symptom", "question": "Sụt cân không rõ lý do thì có thể do những bệnh gì?", "english": "unexplained weight loss"}
+{"id": "r04", "type": "symptom", "question": "Những bệnh nào làm mắt nhìn đôi?", "english": "double vision"}
+{"id": "r05", "type": "symptom", "question": "Vàng da vàng mắt gặp trong những bệnh nào?", "english": "jaundice"}
+{"id": "r06", "type": "symptom", "question": "Đổ mồ hôi trộm ban đêm có thể là bệnh gì, kể hết giúp tôi?", "english": "night sweats"}
+{"id": "r07", "type": "symptom", "question": "Những bệnh nào gây khó nuốt?", "english": "trouble swallowing"}
+{"id": "r08", "type": "symptom", "question": "Ù tai có thể do những nguyên nhân hay bệnh nào?", "english": "tinnitus"}
+{"id": "r09", "type": "symptom", "question": "Phù chân, sưng mắt cá chân là triệu chứng của những bệnh nào?", "english": "swelling in the legs or ankles"}
+{"id": "r10", "type": "risk", "question": "Hút thuốc lá làm tăng nguy cơ mắc những bệnh nào?", "english": "diseases that smoking makes more likely"}
+{"id": "r11", "type": "risk", "question": "Béo phì có thể dẫn tới những bệnh gì?", "english": "diseases that obesity makes more likely"}
+{"id": "r12", "type": "risk", "question": "Uống nhiều rượu bia lâu năm dễ mắc những bệnh nào?", "english": "diseases that heavy drinking makes more likely"}
+{"id": "r13", "type": "risk", "question": "Virus HPV gây ra những loại ung thư nào?", "english": "cancers caused by HPV"}
+{"id": "r14", "type": "risk", "question": "Những bệnh nào làm tăng nguy cơ bị đột quỵ?", "english": "conditions that raise the risk of stroke"}
+{"id": "r15", "type": "complication", "question": "Những bệnh nào có thể gây suy thận?", "english": "conditions that can cause kidney failure"}
+{"id": "r16", "type": "complication", "question": "Bệnh gì có thể dẫn đến mù lòa?", "english": "conditions that can cause blindness"}
+{"id": "r17", "type": "complication", "question": "Những bệnh nào khi mang thai dễ gây sinh non?", "english": "conditions that raise the risk of preterm birth"}
+{"id": "r18", "type": "several", "question": "Vừa sốt, vừa phát ban, vừa đau khớp thì có thể là những bệnh nào?", "english": "fever with rash and joint pain"}
+{"id": "r19", "type": "several", "question": "Hay khát nước, đi tiểu nhiều và sụt cân thì nghĩ tới bệnh gì?", "english": "thirst, frequent urination and weight loss"}
+{"id": "r20", "type": "several", "question": "Ho kéo dài kèm sốt về chiều và đổ mồ hôi đêm là những bệnh nào?", "english": "long cough with fever and night sweats"}
+{"id": "r21", "type": "several", "question": "Mệt mỏi, rụng tóc, sợ lạnh và tăng cân có thể do bệnh gì?", "english": "fatigue, hair loss, feeling cold and weight gain"}
+{"id": "r22", "type": "several", "question": "Đau đầu, cứng cổ và sốt cao có thể là bệnh nào?", "english": "headache, stiff neck and high fever"}
+{"id": "r23", "type": "several", "question": "Những bệnh nào vừa gây đau bụng, vừa tiêu chảy ra máu?", "english": "belly pain with bloody diarrhea"}
+{"id": "r24", "type": "several", "question": "Mờ mắt, tê chân và vết thương lâu lành là dấu hiệu của bệnh gì?", "english": "blurred vision, numb feet and slow healing sores"}
+{"id": "r25", "type": "control", "question": "Bệnh gút nên kiêng ăn những gì?", "english": "what to avoid eating with gout"}
+{"id": "r26", "type": "control", "question": "Hen suyễn được chẩn đoán bằng cách nào?", "english": "how asthma is diagnosed"}
+{"id": "r27", "type": "control", "question": "Vắc xin cúm nên tiêm bao lâu một lần?", "english": "how often to get a flu vaccine"}
+{"id": "r28", "type": "control", "question": "Triệu chứng của viêm ruột thừa là gì?", "english": "symptoms of appendicitis"}
+{"id": "r29", "type": "symptom", "question": "Khàn tiếng kéo dài có thể do những bệnh nào?", "english": "long-lasting hoarseness", "holdout": true}
+{"id": "r30", "type": "symptom", "question": "Run tay là dấu hiệu của những bệnh gì?", "english": "shaking hands", "holdout": true}
+{"id": "r31", "type": "symptom", "question": "Hay bị chảy máu cam thì có thể mắc bệnh gì?", "english": "frequent nosebleeds", "holdout": true}
+{"id": "r32", "type": "symptom", "question": "Những bệnh nào làm phụ nữ bị mất kinh?", "english": "missed periods", "holdout": true}
+{"id": "r33", "type": "risk", "question": "Những bệnh nào làm tăng nguy cơ ung thư gan?", "english": "conditions that raise the risk of liver cancer", "holdout": true}
+{"id": "r34", "type": "risk", "question": "Hít phải khói thuốc của người khác dễ mắc những bệnh gì?", "english": "diseases caused by secondhand smoke", "holdout": true}
+{"id": "r35", "type": "several", "question": "Vừa chóng mặt, vừa ù tai, vừa nghe kém là bệnh gì?", "english": "dizziness, tinnitus and hearing loss", "holdout": true}
+{"id": "r36", "type": "several", "question": "Đau ngực kèm khó thở có thể là những bệnh nào?", "english": "chest pain with shortness of breath", "holdout": true}
