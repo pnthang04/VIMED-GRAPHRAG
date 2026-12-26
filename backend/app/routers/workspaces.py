@@ -191,8 +191,9 @@ async def chat_stream(request: ChatRequest):
 def post_retrieve(workspace_id: str, body: RetrieveRequest):
     """What a knowledge question would find, without asking the chat model. Not counted in the daily limit."""
     ensure_workspace(workspace_id)
+    search, terms = search_query(workspace_id, body.query)
     passages, facts = retrieve(workspace_id, body.query, "knowledge", graph=body.graph, limit=body.limit,
-                               search=search_query(workspace_id, body.query))
+                               search=search, terms=terms)
     return {
         "items": [{"knowledge_id": item["source_id"], "title": item["title"], "source_url": item["source_url"],
                    "content": item["content"], "score": item["rerank_score"]} for item in passages],

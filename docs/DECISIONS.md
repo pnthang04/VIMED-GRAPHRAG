@@ -4,6 +4,18 @@ Ghi vì sao dự án làm như hiện tại, kể cả những thử nghiệm kh
 
 Mỗi mục gồm: vấn đề, lựa chọn và lý do, bằng chứng, cái giá phải trả, khi nào xem lại. Mục mới thêm lên đầu.
 
+## 16. Tra ngược quan hệ theo từng triệu chứng hoặc yếu tố nguy cơ
+
+*27/12/2026, chờ kiểm tra trên CI*
+
+- **Vấn đề:** theo ca lỗi được báo, graph nối 15 bệnh với đổ mồ hôi đêm. Chỉ 8 quan hệ gần vector câu hỏi nhất vào prompt và thiếu bệnh lao.
+- **Chọn:** lấy các thuật ngữ từ lượt viết lại câu hỏi, tra cạnh theo từng thuật ngữ và ưu tiên bệnh khớp nhiều mục. Giữ cách chọn đoạn văn hiện tại để so được tác động của phần quan hệ.
+- **Cách khác:** tăng giới hạn 8 cho mọi câu hỏi sẽ tốn thêm chỗ trong prompt, trong khi thứ tự theo vector cả câu vẫn không đếm được số triệu chứng khớp.
+- **Điều kiện kiểm tra chốt trước khi chạy:** bộ tổng hợp phải đưa đủ 12 bệnh vào nhóm tra ngược cho một triệu chứng, xếp bệnh khớp hai mục lên đầu, loại nguồn ngoài workspace và nút dưới ngưỡng, đọc đúng hai chiều của yếu tố nguy cơ. Khi không có thuật ngữ, kết quả phải bằng cách cũ. Kiểm tra thêm bộ lọc ngộ độc và dị ứng ở prompt.
+- **Bằng chứng hiện có:** 219 test backend chạy được tại máy đã qua, gồm tách thuật ngữ, xếp hạng trên kết quả SQL giả lập và lọc nguồn trước khi đưa vào prompt. Các test PostgreSQL/pgvector chờ CI. Chưa kiểm chứng lại ca bệnh lao trên kho thật hoặc chấm câu trả lời.
+- **Cái giá:** thêm tối đa 5 vector trong lượt nhúng hiện có và một truy vấn SQL. Giới hạn 20 câu trả lời trong nhóm tra ngược và 30 quan hệ trong prompt, mỗi trích dẫn tra ngược tối đa 160 ký tự. Thuật ngữ gần nhau có thể khớp cùng nút, nên cần kiểm tra từng triệu chứng theo nguồn.
+- **Xem lại khi:** chỉnh ngưỡng 0,75 hoặc chuẩn bị đưa lên app. Dùng bộ riêng có người chấm để so độ đầy đủ, mức bám nguồn cho từng triệu chứng và tỷ lệ câu trả lời sai với cách cũ.
+
 ## 15. Không rút ngắn vector
 
 *27/12/2026*

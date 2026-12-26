@@ -84,7 +84,7 @@ def test_prompt_asks_for_citations_only_with_sources(monkeypatch):
     passage = {"source": "knowledge", "source_id": "amlodipine", "title": "Amlodipine FDA label",
                "source_url": None, "content": "text"}
     found = [passage]
-    monkeypatch.setattr(chat_agent, "search_query", lambda *args: "amlodipine side effects")
+    monkeypatch.setattr(chat_agent, "search_query", lambda *args: ("amlodipine side effects", ()))
     monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: (found, []))
     service = chat_agent.ChatAgentService()
     question = "Norvasc có tác dụng phụ gì?"
@@ -114,15 +114,22 @@ def test_filters_fda_labels_only_for_poisoning(monkeypatch, question, search, po
              "source_url": None, "content": "label passage about overdose"}
     article = {"source": "knowledge", "source_id": "iron", "title": "Iron tablets",
                "source_url": None, "content": "patient article about iron poisoning"}
-    fact = label | {"src": "iron", "relation": "example", "dst": "symptom", "evidence": "label fact about overdose"}
-    monkeypatch.setattr(chat_agent, "search_query", lambda *args: search)
-    monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: ([label, article], [fact]))
+    fact = label | {"src": "iron", "relation": "example", "dst": "symptom", "evidence": "label fact about overdose",
+                    "reverse": True}
+    monkeypatch.setattr(chat_agent, "search_query", lambda *args: (search, ("iron tablets",)))
+
+    def retrieve(*args, **kwargs):
+        assert kwargs["terms"] == ("iron tablets",)
+        return [label, article], [fact]
+
+    monkeypatch.setattr(chat_agent, "retrieve", retrieve)
 
     messages, sources = chat_agent.ChatAgentService().messages("w1", "", question, None, "hybrid", None)
     system = messages[0]["content"]
 
     assert ("label passage" in system) == (not poisoning)
     assert ("label fact" in system) == (not poisoning)
+    assert (chat_agent.REVERSE_PROMPT in system) == (not poisoning)
     assert ("Đã hiển thị lời khuyên gọi 115. Không lặp lại." in system) == poisoning
     assert [source["title"] for source in sources] == (
         ["Iron tablets"] if poisoning else ["Iron tablets FDA label", "Iron tablets"])
@@ -136,9 +143,9 @@ def test_blood_pressure_pill_overdose_filters_disease_sources(monkeypatch, has_p
                     "source_url": None, "content": "Too much salt raises blood pressure."}
     poisoning = hypertension | {"source_id": "poisoning", "title": "Poisoning", "content": "Patient article."}
     disease_fact = hypertension | {"src": "high blood pressure", "relation": "has_symptom",
-                                  "dst": "headache", "evidence": "Disease warning signs."}
+                                  "dst": "headache", "evidence": "Disease warning signs.", "reverse": True}
     overdose_fact = poisoning | {"source_id": "guide", "title": "Blood Pressure Medications", "src": "medication",
-                                  "relation": "example", "dst": "overdose", "evidence": "Relevant fact."}
+                                  "relation": "example", "dst": "overdose", "evidence": "Relevant fact.", "reverse": True}
     heroin = poisoning | {"source_id": "heroin", "title": "Heroin", "content": "Heroin overdose."}
     cannabis = poisoning | {"source_id": "cannabis", "title": "Cannabis", "content": "Cannabis overdose."}
     heroin_fact = overdose_fact | {"source_id": "heroin", "title": "Heroin", "evidence": "Blood pressure effects."}
@@ -147,7 +154,7 @@ def test_blood_pressure_pill_overdose_filters_disease_sources(monkeypatch, has_p
         passages.append(poisoning)
         facts.append(overdose_fact)
     monkeypatch.setattr(chat_agent, "search_query", lambda *args:
-                        "grandmother accidentally took 10 blood pressure pills emergency")
+                        ("grandmother accidentally took 10 blood pressure pills emergency", ("overdose",)))
     monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: (passages, facts))
     service = chat_agent.ChatAgentService()
     sent = []
@@ -168,6 +175,7 @@ def test_blood_pressure_pill_overdose_filters_disease_sources(monkeypatch, has_p
     assert "Disease warning signs." not in system
     assert "Heroin overdose." not in system and "Cannabis overdose." not in system
     assert "Blood pressure effects." not in system
+    assert (chat_agent.REVERSE_PROMPT in system) == has_poisoning_sources
     assert ("Đã hiển thị lời khuyên gọi 115. Không lặp lại. "
             "Chỉ dùng nguồn nói về ngộ độc hoặc quá liều đúng chất được hỏi, "
             "không dùng nguồn về bệnh mà thuốc đó điều trị. Không tự thêm cách sơ cứu không có trong nguồn.") in system
@@ -191,7 +199,7 @@ def test_blood_pressure_pill_overdose_filters_disease_sources(monkeypatch, has_p
 def test_alcohol_source_filter_exception(monkeypatch, question, search, keep_liver_article):
     liver = {"source": "knowledge", "source_id": "liver", "title": "Liver disease",
              "source_url": None, "content": "Long-term effects of drinking alcohol."}
-    monkeypatch.setattr(chat_agent, "search_query", lambda *args: search)
+    monkeypatch.setattr(chat_agent, "search_query", lambda *args: (search, ()))
     monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: ([liver], []))
     service = chat_agent.ChatAgentService()
     sent = []
@@ -211,7 +219,7 @@ def test_alcohol_source_filter_exception(monkeypatch, question, search, keep_liv
 
 @pytest.mark.parametrize("route", ["auto", "chat", "faq", "knowledge", "web_search", "hybrid"])
 def test_poisoning_without_sources_skips_the_answer_model(monkeypatch, route):
-    monkeypatch.setattr(chat_agent, "search_query", lambda *args: "iron tablet ingestion")
+    monkeypatch.setattr(chat_agent, "search_query", lambda *args: ("iron tablet ingestion", ()))
     monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: ([], []))
     monkeypatch.setattr(chat_agent, "search_medical", lambda *args: [])
     service = chat_agent.ChatAgentService()
@@ -228,7 +236,7 @@ def test_poisoning_without_sources_skips_the_answer_model(monkeypatch, route):
 def test_poisoning_advice_is_first_token_even_when_the_model_fails(monkeypatch, route):
     article = {"source": "knowledge", "source_id": "poisoning", "title": "Poisoning",
                "source_url": None, "content": "Patient article."}
-    monkeypatch.setattr(chat_agent, "search_query", lambda *args: "iron tablet ingestion")
+    monkeypatch.setattr(chat_agent, "search_query", lambda *args: ("iron tablet ingestion", ()))
     monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: ([article], []))
     monkeypatch.setattr(chat_agent, "search_medical", lambda *args: [article])
     service = chat_agent.ChatAgentService()
@@ -306,12 +314,12 @@ def test_allergy_filters_labels_and_appends_warning_to_saved_answer(monkeypatch,
     label = {"source": "knowledge", "source_id": "label", "title": "Amoxicillin FDA label",
              "source_url": None, "content": "label passage"}
     article = label | {"source_id": "uti", "title": "Nhiễm trùng tiểu", "content": "patient article"}
-    fact = label | {"src": "amoxicillin", "relation": "example", "dst": "uti", "evidence": "label fact"}
+    fact = label | {"src": "amoxicillin", "relation": "example", "dst": "uti", "evidence": "label fact", "reverse": True}
     older = {"role": "user", "content": "Tôi dị ứng penicillin"}
     recent = [{"role": "user", "content": "Tôi muốn hỏi về nhiễm trùng tiểu."},
               {"role": "assistant", "content": "Bạn có dị ứng sulfa không?"}] * 6
     monkeypatch.setattr(chat_agent, "fetch_all", lambda *args: [*reversed(recent), older])
-    monkeypatch.setattr(chat_agent, "search_query", lambda *args: "urinary infection")
+    monkeypatch.setattr(chat_agent, "search_query", lambda *args: ("urinary infection", ("urinary infection",)))
     monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: ([label, article], [fact]))
     saved, sent = [], []
 
@@ -333,6 +341,7 @@ def test_allergy_filters_labels_and_appends_warning_to_saved_answer(monkeypatch,
     assert sent[1:-1] == recent
     assert "Người dùng cần tránh nhóm penicillin." in system
     assert "Amoxicillin FDA label" not in system and "label passage" not in system and "label fact" not in system
+    assert chat_agent.REVERSE_PROMPT not in system
     assert response["sources"] == [{"title": "Nhiễm trùng tiểu", "source_url": None}]
     answer = response["answer"]
     warning = ("\n\n**Lưu ý: amoxicillin cùng nhóm hoặc có thể dị ứng chéo với thuốc bạn cần tránh. "

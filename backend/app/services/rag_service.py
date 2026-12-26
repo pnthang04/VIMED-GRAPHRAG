@@ -30,6 +30,11 @@ GRAPH_EDGES = 50  # their facts; the articles of these facts become candidates
 GRAPH_PASSAGES = 3  # passages of those articles that the reranker reads on top of RERANK_LIMIT
 GRAPH_FACTS = 8  # facts written into the prompt
 EVIDENCE_LENGTH = 300  # characters of evidence per fact
+TERM_NODES = 12  # names close to a term; the same name can exist once per type
+TERM_SIMILARITY = 0.90  # lower values mix up symptoms: "loss of smell" is 0.83 from "loss of appetite"
+REVERSE_FACTS = 20  # diseases listed for "which diseases cause ..."
+TOTAL_GRAPH_FACTS = 30
+REVERSE_EVIDENCE_LENGTH = 160
 
 
 def _trace_usage(
@@ -208,6 +213,10 @@ def _sparse_chunks(workspace_id: str, query: str) -> list[dict]:
     )
 
 
+def _fact_key(fact: dict) -> tuple:
+    return fact["src"], fact["relation"], fact["dst"]
+
+
 def _graph_edges(workspace_id: str, query_vector: str) -> list[dict]:
     """Facts one hop from the entities nearest to the question, best first.
 
@@ -236,8 +245,51 @@ def _graph_edges(workspace_id: str, query_vector: str) -> list[dict]:
         return []
     unique = {}  # several articles can state the same fact
     for row in rows:
-        unique.setdefault((row["src"], row["relation"], row["dst"]), row)
+        unique.setdefault(_fact_key(row), row)
     return list(unique.values())
+
+
+def _reverse_facts(workspace_id: str, term_vectors: list[str]) -> list[dict]:
+    try:
+        rows = _vector_search(
+            """WITH matched AS MATERIALIZED (
+                   SELECT t.term, nearest.id, 1 - nearest.distance AS similarity
+                   FROM unnest(%(vectors)s::text[]) WITH ORDINALITY AS t(embedding, term)
+                   CROSS JOIN LATERAL (
+                       SELECT n.id, n.embedding <=> t.embedding::halfvec AS distance
+                       FROM graph_nodes n WHERE n.embedding IS NOT NULL
+                       ORDER BY n.embedding <=> t.embedding::halfvec LIMIT %(nodes)s
+                   ) nearest
+                   WHERE 1 - nearest.distance >= %(similarity)s
+               )
+               SELECT m.term, m.similarity, CASE WHEN e.dst = m.id THEN s.name ELSE d.name END AS answer,
+                      s.name AS src, e.relation, d.name AS dst, left(e.evidence_text, %(evidence)s) AS evidence,
+                      'knowledge' AS source, k.id AS source_id, k.title, k.source_url
+               FROM matched m
+               JOIN graph_edges e ON
+                   (e.dst = m.id AND e.relation IN ('has_symptom', 'has_risk_factor', 'has_complication'))
+                   OR (e.src = m.id AND e.relation = 'has_risk_factor')
+               JOIN knowledge k ON k.workspace_id = %(workspace)s AND k.id = e.doc_id
+               JOIN graph_nodes s ON s.id = e.src
+               JOIN graph_nodes d ON d.id = e.dst
+               WHERE (CASE WHEN e.dst = m.id THEN e.src ELSE e.dst END) NOT IN (SELECT id FROM matched)
+               ORDER BY m.similarity DESC, e.id, m.term""",
+            {"vectors": term_vectors, "workspace": workspace_id, "nodes": TERM_NODES,
+             "similarity": TERM_SIMILARITY, "evidence": REVERSE_EVIDENCE_LENGTH},
+        )
+    except (UndefinedTable, UndefinedColumn, UndefinedFunction):
+        return []
+
+    matches, articles = defaultdict(dict), defaultdict(set)
+    for row in rows:
+        name = row["answer"]
+        matches[name].setdefault(row["term"], row)  # the strongest match comes first
+        articles[name].add(row["source_id"])
+    ranked = sorted(matches, key=lambda name: (
+        -len(matches[name]), -len(articles[name]), -max(row["similarity"] for row in matches[name].values()), name))
+    facts = [row for name in ranked[:REVERSE_FACTS] for row in matches[name].values()][:TOTAL_GRAPH_FACTS]
+    return [{key: value for key, value in row.items() if key not in ("term", "similarity", "answer")}
+            | {"reverse": True} for row in facts]
 
 
 def _passage(document: dict) -> tuple:
@@ -273,14 +325,14 @@ def rerank(workspace_id: str, query: str, candidates: list[dict], trace_id: str 
 
 def retrieve(workspace_id: str, query: str, route: str = "hybrid", trace_id: str | None = None,
              graph: bool | None = None, limit: int = CONTEXT_LIMIT,
-             search: str | None = None) -> tuple[list[dict], list[dict]]:
+             search: str | None = None, terms: tuple[str, ...] = ()) -> tuple[list[dict], list[dict]]:
     """Return (passages, graph facts) for a question, using one embedding call and one rerank call.
 
     search is the question rewritten for the articles. The full-text search keeps the original words, which match
     Vietnamese documents and FAQs.
     """
     with span("retrieve", "retriever", {"query": query, "search": search, "route": route}) as run:
-        passages, facts = _retrieve(workspace_id, query, search or query, route, trace_id, graph, limit)
+        passages, facts = _retrieve(workspace_id, query, search or query, route, trace_id, graph, limit, terms)
         if run:
             run.end(outputs={"documents": [
                 {"type": "Document", "page_content": item["content"],
@@ -289,8 +341,10 @@ def retrieve(workspace_id: str, query: str, route: str = "hybrid", trace_id: str
     return passages, facts
 
 
-def _retrieve(workspace_id, query, search, route, trace_id, graph, limit):
-    query_vector = vector_literal(embed_texts(workspace_id, [search], "search_query", trace_id)[0])
+def _retrieve(workspace_id, query, search, route, trace_id, graph, limit, terms):
+    graph_enabled = route != "faq" and (settings.GRAPH_ENABLED if graph is None else graph)
+    query_vector, *term_vectors = map(vector_literal, embed_texts(
+        workspace_id, [search, *(terms if graph_enabled else ())], "search_query", trace_id))
     dense, sparse, linked, facts = [], [], [], []
     if route != "knowledge":
         dense += _dense_faqs(workspace_id, query_vector)
@@ -298,9 +352,12 @@ def _retrieve(workspace_id, query, search, route, trace_id, graph, limit):
     if route != "faq":
         dense += _dense_chunks(workspace_id, query_vector)
         sparse += _sparse_chunks(workspace_id, query)
-        if settings.GRAPH_ENABLED if graph is None else graph:
+        if graph_enabled:
             edges = _graph_edges(workspace_id, query_vector)
-            facts = edges[:GRAPH_FACTS]
+            reverse = _reverse_facts(workspace_id, term_vectors) if term_vectors else []
+            seen = {_fact_key(fact) for fact in reverse}
+            nearest = [fact for fact in edges if _fact_key(fact) not in seen][:GRAPH_FACTS]
+            facts = (reverse + nearest)[:TOTAL_GRAPH_FACTS]
             if edges:
                 linked = _dense_chunks(workspace_id, query_vector, list({edge["source_id"] for edge in edges}))
     candidates = reciprocal_rank_fusion(_best(dense), _best(sparse))[:max(RERANK_LIMIT, limit)]
