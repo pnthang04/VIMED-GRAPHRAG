@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from frontend.chat_client import (
-    DISCLAIMER, INCOMPLETE, LoginGuard, ask, finish_answer, format_sources, read_events, wait_until_ready,
+    DISCLAIMER, INCOMPLETE, LoginGuard, ask, finish_answer, format_sources, limit_message, read_events, wait_until_ready,
 )
 
 HEALTHY = httpx.Response(200, json={"status": "ok"})
@@ -124,6 +124,19 @@ def test_rejected_question_reports_its_status_and_is_not_resent(status):
     with pytest.raises(httpx.HTTPStatusError) as error:
         run_ask(httpx.Response(status, json={"error": {"message": "x"}}))
     assert error.value.response.status_code == status
+
+
+@pytest.mark.parametrize(("body", "expected"), [
+    ('{"error":{"code":"too_fast"}}', "Bạn hỏi quá nhanh. Vui lòng chờ một phút. Nếu là tình huống cấp cứu, hãy gọi 115 ngay."),
+    ('{"error":{"code":"daily_limit"}}', "Hôm nay đã hết lượt hỏi. Vui lòng quay lại ngày mai. Nếu là tình huống cấp cứu, hãy gọi 115 ngay."),
+    ('{"error":{"code":"daily_budget"}}', "Hôm nay đã hết ngân sách. Vui lòng quay lại ngày mai. Nếu là tình huống cấp cứu, hãy gọi 115 ngay."),
+    ('{"error":{"code":"unknown"}}', "fallback"),
+    ("<html>429</html>", "fallback"),
+])
+def test_streamed_rate_error_body_is_available_for_display(body, expected):
+    with pytest.raises(httpx.HTTPStatusError) as error:
+        run_ask(httpx.Response(429, stream=Body(body)))
+    assert limit_message(error.value.response, "fallback") == expected
 
 
 def test_awake_backend_needs_no_notice():

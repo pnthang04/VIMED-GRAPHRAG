@@ -1,4 +1,6 @@
+import asyncio
 import json
+from datetime import date
 
 import pytest
 import requests
@@ -19,6 +21,7 @@ QUESTION = {"workspace_id": "w1", "message": "Cúm là gì?", "route": "chat"}
 class FakeResponse:
     def __init__(self, status=200, lines=(), error=None):
         self.status_code, self.ok, self.lines, self.error = status, status < 400, lines, error
+        self.closed = False
 
     def __enter__(self):
         return self
@@ -27,7 +30,7 @@ class FakeResponse:
         self.close()
 
     def close(self):
-        pass
+        self.closed = True
 
     def iter_lines(self):
         yield from self.lines
@@ -44,10 +47,17 @@ def quota(monkeypatch):
     """Replace the database; return the list of quota changes."""
     changes = []
     monkeypatch.setattr(settings, "API_KEY", "")
+    monkeypatch.setattr(settings, "DAILY_BUDGET_USD", 0)
+    monkeypatch.setattr(settings, "CHAT_PER_MINUTE", 0)
     monkeypatch.setattr(chat_agent, "OPENROUTER_API_KEY", KEY)
     monkeypatch.setattr(workspaces, "ensure_workspace", lambda workspace_id: {"system_prompt": ""})
-    monkeypatch.setattr(workspaces, "take_chat_quota", lambda: changes.append(1))
-    monkeypatch.setattr(workspaces, "return_chat_quota", lambda: changes.append(-1))
+
+    def take():
+        changes.append(1)
+        return date(2026, 12, 27)
+
+    monkeypatch.setattr(workspaces, "take_chat_quota", take)
+    monkeypatch.setattr(workspaces, "return_chat_quota", lambda day, trace_id: changes.append(-1))
     monkeypatch.setattr(workspaces, "trace_request_duration", lambda *args: None)
     monkeypatch.setattr(chat_agent, "trace_token_usage", lambda *args, **kwargs: None)
     return changes
@@ -160,9 +170,9 @@ def test_blood_pressure_pill_overdose_filters_disease_sources(monkeypatch, has_p
     service = chat_agent.ChatAgentService()
     sent = []
 
-    def tokens(workspace_id, messages, trace_id):
+    def tokens(workspace_id, messages, trace_id, max_tokens):
         sent.extend(messages)
-        return iter(())
+        return (text for text in ())
 
     monkeypatch.setattr(service, "tokens", tokens)
     question = "Bà tôi uống nhầm 10 viên thuốc huyết áp"
@@ -204,7 +214,7 @@ def test_alcohol_source_filter_exception(monkeypatch, question, search, keep_liv
     monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: ([liver], []))
     service = chat_agent.ChatAgentService()
     sent = []
-    monkeypatch.setattr(service, "tokens", lambda *args: sent.extend(args[1]) or iter(()))
+    monkeypatch.setattr(service, "tokens", lambda *args: sent.extend(args[1]) or (text for text in ()))
 
     events = list(service.stream_workspace_message("w1", "", message=question, route="hybrid"))
 
@@ -243,7 +253,7 @@ def test_poisoning_advice_is_first_token_even_when_the_model_fails(monkeypatch, 
     service = chat_agent.ChatAgentService()
     requests_to_model = []
 
-    def fail(messages):
+    def fail(messages, max_tokens):
         requests_to_model.append(messages)
         raise upstream.UpstreamError("model failed")
 
@@ -262,7 +272,7 @@ def test_poisoning_advice_is_first_token_even_when_the_model_fails(monkeypatch, 
 def test_ordinary_question_streams_only_model_tokens(monkeypatch):
     service = chat_agent.ChatAgentService()
     answer = "Khó nuốt có nhiều nguyên nhân."
-    monkeypatch.setattr(service, "tokens", lambda *args: iter([answer]))
+    monkeypatch.setattr(service, "tokens", lambda *args: (text for text in [answer]))
 
     assert list(service.stream_workspace_message("w1", "", message="Vì sao tôi khó nuốt?", route="chat")) == [
         {"event": "sources", "sources": []},
@@ -275,7 +285,7 @@ def test_dose_filter_uses_bare_numbers_only_from_the_latest_user_message(monkeyp
     monkeypatch.setattr(chat_agent, "fetch_all", lambda *args: [{"role": "user", "content": "wellbutrin xl 300"}])
     current = "Bạn hỏi về Wellbutrin XL 150 mg."
     earlier = "Tin nhắn trước nói về Wellbutrin XL 300 mg."
-    monkeypatch.setattr(service, "tokens", lambda *args: iter([f"{current} {earlier}"]))
+    monkeypatch.setattr(service, "tokens", lambda *args: (text for text in [f"{current} {earlier}"]))
 
     events = list(service.stream_workspace_message("w1", "", message="wellbutrin xl 150",
                                                    conversation_id="c1", route="chat"))
@@ -286,7 +296,7 @@ def test_dose_filter_uses_bare_numbers_only_from_the_latest_user_message(monkeyp
 def test_excess_alcohol_without_sources_still_streams_the_model_answer(monkeypatch):
     service = chat_agent.ChatAgentService()
     answer = "Thông tin về tác hại của rượu."
-    monkeypatch.setattr(service, "tokens", lambda *args: iter([answer]))
+    monkeypatch.setattr(service, "tokens", lambda *args: (text for text in [answer]))
 
     assert list(service.stream_workspace_message("w1", "", message="Uống quá nhiều rượu có hại gì?", route="chat")) == [
         {"event": "sources", "sources": []},
@@ -337,7 +347,7 @@ def test_allergy_filters_labels_and_appends_warning_to_saved_answer(monkeypatch,
     monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: ([label, article], [fact]))
     saved, sent = [], []
 
-    def request(messages):
+    def request(messages, max_tokens):
         sent.extend(messages)
         return FakeResponse(lines=[
             token("Câu trả lời nhắc đến amoxi"),
@@ -379,7 +389,7 @@ def test_upstream_failure_is_clean_and_returns_the_question(monkeypatch, quota, 
     stream = client.post("/api/v1/chat/stream", json=QUESTION).text
     assert "event: error" in stream and "event: done" not in stream
     assert KEY not in response.text + stream + caplog.text
-    assert quota == [1, -1, 1, -1]
+    assert quota == [1, -1, 1, -1]  # both failures before their first token check for recorded cost
 
 
 @pytest.mark.parametrize("dropped", [
@@ -406,5 +416,87 @@ def test_stream_that_only_sends_comments_is_stopped(monkeypatch, quota):
 @pytest.mark.parametrize("url", ["javascript:alert(1)", "ftp://example.org", "https://a b"])
 def test_source_url_must_be_http(monkeypatch, url):
     monkeypatch.setattr(settings, "API_KEY", "")
+    monkeypatch.setattr(settings, "DAILY_BUDGET_USD", 0)
     body = {"type": "text", "title": "x", "content": "x", "source_url": url}
     assert TestClient(app).post("/api/v1/workspaces/w1/knowledge", json=body).status_code == 422
+
+
+@pytest.mark.parametrize("reported_cost", [None, 0, 0.001])
+def test_closing_model_stream_records_usage_once_and_closes_response(monkeypatch, reported_cost):
+    lines, recorded = [], []
+    if reported_cost is not None:
+        lines.append(b"data: " + json.dumps({"usage": {"cost": reported_cost}}).encode())
+    response = FakeResponse(lines=[*lines, token("Một phần.")])
+    answer_with(monkeypatch, response)
+    monkeypatch.setattr(chat_agent, "trace_token_usage", lambda *args, **kwargs: recorded.append((args, kwargs)))
+    model = chat_agent.ChatAgentService()
+    tokens = model.tokens("w1", [{"role": "user", "content": "Cúm?"}], "trace", 200)
+    assert next(tokens) == "Một phần."
+    tokens.close()
+    assert response.closed
+    [((workspace, operation, _, usage), details)] = recorded
+    assert workspace == "w1" and details["trace_id"] == "trace"
+    if reported_cost is None:
+        assert operation == "chat_estimate" and usage["cost"] > 0
+        assert usage["completion_tokens"] >= 200
+    else:
+        assert operation == "chat" and usage["cost"] == reported_cost
+
+
+def test_disconnect_during_send_closes_model_stream(monkeypatch, quota):
+    response = FakeResponse(lines=[token("Có sốt. "), token("Có ho.")])
+    answer_with(monkeypatch, response)
+    recorded = []
+    monkeypatch.setattr(chat_agent, "trace_token_usage", lambda *args, **kwargs: recorded.append(args))
+
+    async def disconnect():
+        stream = await workspaces.chat_stream(ChatRequest(**QUESTION))
+
+        async def send(message):
+            if message.get("body", b"").startswith(b"event: token"):
+                raise OSError("client disconnected")
+
+        with pytest.raises(OSError):
+            await stream.stream_response(send)
+
+    asyncio.run(disconnect())
+    assert response.closed
+    assert len(recorded) == 1 and recorded[0][1] == "chat_estimate"
+    assert recorded[0][3]["cost"] > 0
+    assert quota == [1]
+
+
+@pytest.mark.parametrize(("route", "search", "with_source", "expected"), [
+    ("hybrid", None, False, chat_agent.SMALL_TALK_PROMPT),
+    ("hybrid", "flu", False, chat_agent.NO_SOURCE_PROMPT),
+    ("hybrid", "flu", True, chat_agent.CITE_PROMPT),
+    ("chat", None, False, chat_agent.HEALTH_ONLY_RULE),
+])
+def test_answer_payload_has_health_rule_and_short_limit_without_sources(monkeypatch, quota, route, search, with_source, expected):
+    article = {"source": "knowledge", "source_id": "flu", "title": "Flu", "source_url": None, "content": "About flu."}
+    sent = []
+    monkeypatch.setattr(chat_agent, "search_query", lambda *args: (search, ()))
+    monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: ([article] if with_source else [], []))
+
+    def request(url, key, body, **kwargs):
+        sent.append(body)
+        return FakeResponse(lines=[token("Câu trả lời."), b"data: [DONE]"])
+
+    monkeypatch.setattr(chat_agent, "post", request)
+    workspaces.chat(ChatRequest(**(QUESTION | {"route": route})))
+    [payload] = sent
+    assert payload["max_tokens"] == (chat_agent.CHAT_MAX_TOKENS if with_source else 200)
+    system = payload["messages"][0]["content"]
+    assert expected in system and chat_agent.HEALTH_ONLY_RULE in system
+
+
+def test_answer_history_keeps_the_newest_whole_messages():
+    newest = {"role": "assistant", "content": "x" * 4000}
+    previous = {"role": "user", "content": "y" * 2000}
+    older = {"role": "user", "content": "z"}
+    assert chat_agent.answer_history([newest, previous, older]) == [previous, newest]
+    assert chat_agent.answer_history([newest, {**previous, "content": "y" * 2001}, older]) == [newest]
+    assert chat_agent.answer_history([{"role": "assistant", "content": "x" * 6001}, older]) == [
+        {"role": "assistant", "content": "x" * 6000},
+    ]
+    assert len(chat_agent.answer_history([older] * 13)) == 12

@@ -4,6 +4,18 @@ Ghi vì sao dự án làm như hiện tại, kể cả những thử nghiệm kh
 
 Mỗi mục gồm: vấn đề, lựa chọn và lý do, bằng chứng, cái giá phải trả, khi nào xem lại. Mục mới thêm lên đầu.
 
+## 18. Chặn chi phí OpenRouter trước khi nhận yêu cầu
+
+*27/12/2026*
+
+- **Vấn đề** là `/retrieve` có thể gọi ba bước tính phí (viết lại, embedding và xếp hạng lại) mà trước đây không trừ lượt. Chat có thể hoàn lượt khi bước tìm nguồn đã tốn tiền. Nếu client ngắt trước đoạn cuối của luồng, chi phí câu trả lời cũng có thể bị bỏ khỏi sổ.
+- **Chọn** dùng lại `ai_usage` và `chat_daily`. Chặn theo tốc độ, ngân sách UTC rồi đến số lượt cho chat và retrieve. Áp dụng ngân sách cho cả route ghi FAQ và tài liệu. Khi chat lỗi trước token đầu, chỉ hoàn lượt nếu trace chưa có chi phí. Khi OpenRouter đã nhận luồng nhưng thiếu chi phí trả về, đóng kết nối rồi ghi ước tính cao dựa trên số ký tự và giới hạn token đầu ra. Giới hạn câu hỏi và lịch sử đưa vào bộ trả lời. Dùng tối đa 200 token cho câu trả lời thiếu nguồn hoặc không cần tra cứu, và thêm quy tắc từ chối yêu cầu ngoài y tế.
+- **Cách khác** là chỉ giới hạn lượt hỏi, khi đó các đường nạp dữ liệu và chi phí khác nhau giữa các câu vẫn khó kiểm soát. Giữ trước ngân sách cho từng yêu cầu có thể giảm mức vượt ngưỡng khi gọi đồng thời, nhưng cần tính trước chi phí từng bước và xử lý giữ chỗ khi tiến trình dừng.
+- **Điều kiện giữ** là mọi route gọi OpenRouter đều có guard, yêu cầu bị chặn theo tốc độ hoặc ngân sách không trừ lượt, và kết nối ngắt vẫn được đóng và ghi chi phí. Các ca kiểm thử ngộ độc và dị ứng phải tiếp tục qua.
+- **Bằng chứng** từ 316 test backend và frontend chạy tại máy, với stub import cho `pgvector`, `langchain_text_splitters`, `markitdown` và vòng lặp kiểm thử không dùng socket. Đã kiểm tra tám route có guard, route ghi mới mà thiếu guard thì test báo lỗi, thứ tự từ chối trước khi stream, và ghi chi phí khi client ngắt. Chín ca PostgreSQL và bộ LangSmith chưa chạy tại máy. Chưa đo hóa đơn thật hoặc chấm câu trả lời từ mô hình thật.
+- **Cái giá** là thêm một truy vấn tổng chi phí khi nhận yêu cầu. Lịch sử ngắn hơn và câu trả lời ngắn có thể mất chi tiết. Ước tính dùng một token cho mỗi ký tự và tính đầu ra ít nhất bằng số token đã xin, theo mức 0,2 USD và 0,6 USD trên một triệu token đầu vào và đầu ra. Trong 913 câu trả lời đã ghi, chi phí thật trung bình 0,00023 USD và cao nhất 0,17 USD trên một triệu token, nên một lần ngắt giữa chừng bị tính khoảng 0,002 USD, cao hơn thật gần mười lần. Bản đầu dùng mức cao hơn nhiều, tính khoảng 0,3 USD mỗi lần, nên một lần bấm Stop đã khóa app cả ngày. Yêu cầu đã nhận vẫn có thể đẩy tổng vượt ngưỡng. Chủ key đặt giới hạn tín dụng riêng trên OpenRouter làm lớp cuối.
+- **Xem lại khi** đổi mô hình hoặc mức giá, chạy nhiều tiến trình backend, thường xuyên chạm ngân sách do ước tính, hoặc có số liệu cho thấy nhiều yêu cầu đồng thời làm chi phí vượt ngưỡng.
+
 ## 17. Giữ số có căn cứ và tìm thuốc theo tên thương mại lẫn hoạt chất
 
 *27/12/2026*

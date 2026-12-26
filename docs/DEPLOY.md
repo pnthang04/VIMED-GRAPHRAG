@@ -66,7 +66,7 @@ Cả hai là JSONL, mỗi dòng một bài. Tệp bài viết cần `id`, `title
 
 3. Vào trang chat hỏi về một bệnh có trong dữ liệu, kiểm tra câu trả lời có kèm link MedlinePlus.
 
-Bước này gọi mô hình embedding của OpenRouter nên có tốn tiền, và không bị `DAILY_CHAT_LIMIT` giới hạn. Dữ liệu nằm ở Neon nên không mất khi Render khởi động lại. Đổi `EMBEDDING_MODEL_NAME` về sau thì phải nạp lại từ một cơ sở dữ liệu trống.
+Bước này gọi mô hình embedding của OpenRouter. Các route nạp dữ liệu kiểm tra `DAILY_BUDGET_USD` trước khi nhận việc. Dữ liệu nằm ở Neon nên không mất khi Render khởi động lại. Đổi `EMBEDDING_MODEL_NAME` về sau thì phải nạp lại từ một cơ sở dữ liệu trống.
 
 ## 5. Cập nhật
 
@@ -93,7 +93,11 @@ Rollback chỉ đổi chương trình, không hoàn tác dữ liệu trong Neon.
 | Neon gói Free | 0 đồng trong hạn mức |
 | OpenRouter | **Mất tiền theo từng câu hỏi** và theo lượng dữ liệu nạp. Trả trước bằng credit, có [phí mua credit](https://openrouter.ai/docs/faq). |
 
-Ba lớp chặn chi phí OpenRouter: credit limit của key, `DAILY_CHAT_LIMIT` (50 câu mỗi ngày cho cả trang, đặt trong `render.yaml`) và `CHAT_MAX_TOKENS` (độ dài tối đa mỗi câu trả lời, mặc định 800 token).
+Render đặt `CHAT_PER_MINUTE=5` cho mỗi cửa sổ 60 giây và `DAILY_CHAT_LIMIT=20` mỗi ngày UTC. Cả hai dùng chung cho `/chat`, `/chat/stream` và `/retrieve`. Giữ backend chạy một tiến trình để dùng chung bộ đếm theo phút.
+
+Render đặt `DAILY_BUDGET_USD=0.05`. Backend kiểm tra tổng chi phí đã ghi trong ngày UTC trước khi nhận việc ở mọi route gọi OpenRouter, kể cả tạo, nhập, sửa FAQ và tạo, sửa, tải lên tài liệu. Nếu không đọc được tổng chi phí, backend từ chối yêu cầu. Luồng trả lời đã được nhận sẽ tiếp tục. Khi thiếu số liệu cuối luồng, backend ghi ước tính cao để tính vào ngân sách.
+
+Chủ key đặt giới hạn tín dụng trực tiếp trên key OpenRouter. Đây là lớp chặn cuối vì các yêu cầu đang chạy có thể làm tổng chi phí vượt ngưỡng trước khi chi phí của chúng được ghi lại.
 
 Giới hạn của [gói Free trên Render](https://render.com/docs/free):
 
@@ -117,7 +121,8 @@ Nơi xem lỗi: mở dịch vụ, vào **Logs**. Trước khi gửi log cho ngư
 | Vào trang chat mà không thấy đăng nhập | `APP_PASSWORD` đang trống. Điền ngay ở **Environment** của `vimed-chat`, chọn **Save and deploy**. |
 | Đăng nhập không được | Xem lại `APP_USERNAME` và `APP_PASSWORD` ở **Environment** của `vimed-chat`, không để dính dấu cách ở đầu hoặc cuối. Nhập sai mật khẩu 5 lần trong 5 phút thì đăng nhập mới bị tạm khóa, đợi hết 5 phút rồi thử lại. |
 | `/health` chạy nhưng câu hỏi nào cũng lỗi | Xem log của `vimed-backend`. Lỗi kết nối cơ sở dữ liệu: copy lại `DATABASE_URL`, đủ từ `postgresql://` đến hết, không có dấu nháy. Lỗi 401 từ OpenRouter: key sai. Lỗi 402 hoặc 403: hết credit hoặc chạm giới hạn của key. |
-| Báo hết lượt hỏi hôm nay | Đã đủ `DAILY_CHAT_LIMIT`. Lượt mới tính lại lúc 0 giờ UTC, tức 7 giờ sáng Việt Nam. |
+| Báo hỏi quá nhanh | Đã đủ `CHAT_PER_MINUTE` trong 60 giây. Chờ một phút rồi hỏi tiếp. |
+| Báo hết lượt hỏi hoặc hết ngân sách hôm nay | Đã chạm `DAILY_CHAT_LIMIT` hoặc `DAILY_BUDGET_USD`. Ngày mới bắt đầu lúc 0 giờ UTC, tức 7 giờ sáng Việt Nam. |
 | Câu trả lời không có nguồn | Chưa nạp dữ liệu, hoặc câu hỏi nằm ngoài dữ liệu. |
 | Deploy lỗi `Port scan timeout reached` | Ứng dụng không khởi động kịp. Xem dòng lỗi phía trên trong log, rồi thử **Manual Deploy** lại. |
 | `Out of memory` | Vượt 512 MB, thường do tài liệu quá lớn. Chia nhỏ tài liệu trước khi tải lên. |

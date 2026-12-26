@@ -40,6 +40,8 @@ def ask(monkeypatch):
     usage = []
     monkeypatch.setattr(settings, "API_KEY", "")
     monkeypatch.setattr(settings, "DAILY_CHAT_LIMIT", 0)
+    monkeypatch.setattr(settings, "CHAT_PER_MINUTE", 0)
+    monkeypatch.setattr(settings, "DAILY_BUDGET_USD", 0)
     monkeypatch.setattr(workspaces, "ensure_workspace", lambda workspace_id: {"system_prompt": ""})
     monkeypatch.setattr(workspaces, "trace_request_duration", lambda *args: None)
     monkeypatch.setattr(chat_agent, "trace_token_usage", lambda *args, **kwargs: usage.append(args))
