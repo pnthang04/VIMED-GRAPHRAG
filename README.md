@@ -27,7 +27,7 @@ Tìm trong 4.734 bài của MedlinePlus, CDC, NIH và nhãn thuốc FDA bằng v
 | **Trang chat** | Chainlit. Chữ hiện dần, mỗi ý có số nguồn, có đăng nhập và chặn dò mật khẩu. |
 | **Backend** | FastAPI. Hiểu câu hỏi nối tiếp và tiếng Việt không dấu, tìm trong nguồn tiếng Anh, chặn liều thuốc không có trong nguồn. |
 | **Knowledge graph** | Qwen3.5-35B trích quan hệ từ bài viết. Chỉ giữ quan hệ có câu bằng chứng nguyên văn. |
-| **Đánh giá** | 147 câu hỏi tiếng Việt để so RAG với GraphRAG, 338 quan hệ đáp án để chấm graph. |
+| **Đánh giá** | 183 câu hỏi tiếng Việt để so RAG với GraphRAG, 338 quan hệ đáp án để chấm graph. |
 | **Vận hành** | CI chạy cả stack trong 512 MB RAM, đóng gói image rồi Render tự cập nhật. Trace bằng LangSmith khi cần. |
 
 ## Chạy trong hai phút
@@ -55,7 +55,7 @@ Trang chat ở <http://127.0.0.1:8510>, Swagger ở <http://127.0.0.1:8508/docs>
 
 Câu hỏi được soạn từ chính các bài mới, và dòng cuối được chỉnh theo hai câu còn trượt của bộ này. Các số này cho thấy kho đã có đủ chi tiết, không có nghĩa là câu hỏi nào cũng tìm được. Trên 45 câu mới về các bệnh khác, chưa từng dùng để chỉnh, RAG và GraphRAG đều tìm được đáp án ở cả 45 câu.
 
-**Tìm đúng bài.** Với 60 câu hỏi chung, câu nào cũng có bài đúng trong 6 đoạn. Trên cả hai bộ, **graph chưa làm kết quả tìm kiếm tốt hơn RAG thường**. Hai bước giúp nhiều nhất là thêm bài đầy đủ và viết lại câu hỏi thành câu tìm kiếm tiếng Anh.
+**Tìm đúng bài.** Với 60 câu hỏi chung, câu nào cũng có bài đúng trong 6 đoạn. Trên cả hai bộ, **graph chưa làm kết quả tìm kiếm tốt hơn RAG thường**. Graph có ích ở việc khác: trả lời câu hỏi ngược như "những bệnh nào gây đổ mồ hôi đêm", nơi phải gom từ nhiều bài ([số đo](docs/EVAL.md#câu-hỏi-ngược)). Hai bước giúp nhiều nhất là thêm bài đầy đủ và viết lại câu hỏi thành câu tìm kiếm tiếng Anh.
 
 **Trích quan hệ.** Chấm trên 20 bài MedlinePlus chọn ngẫu nhiên. Cắt bài dài thành từng phần đã nâng recall từ 56,8% lên 71,3%:
 

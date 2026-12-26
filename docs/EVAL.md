@@ -84,6 +84,23 @@ Chạy: `python -m eval.qa.answers ask tra_loi.jsonl`, chấm vào file TSV, r�
 
 Chạy lại: `python -m eval.qa.deep ket_qua.jsonl`, dùng cùng biến môi trường với phần Chạy đánh giá. Thêm `--questions eval/qa/deep_questions_new.jsonl` để dùng bộ 45 câu. Không chỉnh cấu hình theo bộ này.
 
+## Câu hỏi ngược
+
+`eval/qa/reverse_questions.jsonl` có 32 câu hỏi từ triệu chứng, nguy cơ hoặc biến chứng ra bệnh, và 4 câu thường để canh việc làm hỏng câu đang tốt. 28 câu đầu chốt trước khi viết mã. 8 câu có `holdout` được thêm sau khi xem kết quả lần đầu, để kiểm tra trên câu chưa dùng để chỉnh.
+
+So câu trả lời của app trước và sau khi có tra ngược (DECISIONS mục 16), cùng kho 4.734 bài, ngày 27/12/2026:
+
+| Nhóm | Số câu | Nêu được nhiều bệnh đúng hơn | Như cũ | Kém hơn |
+| --- | ---: | ---: | ---: | ---: |
+| Câu dùng để chỉnh | 24 | 14 | 10 | 0 |
+| Câu mới | 8 | 5 | 2 | 1 |
+| Câu thường | 4 | 0 | 4 | 0 |
+
+- **Ví dụ:** đổ mồ hôi đêm có thêm bệnh lao. Đau ngực kèm khó thở có thêm thuyên tắc phổi và viêm phổi. Sốt, phát ban và đau khớp tăng từ 4 lên 11 bệnh.
+- **Câu kém hơn:** khàn tiếng kéo dài, câu trả lời không nhắc viêm thanh quản. Câu này không kích hoạt tra ngược nên có thể chỉ là dao động giữa hai lượt.
+- **Cách chấm:** một mô hình AI (Claude) đọc và so từng cặp, biết đâu là bản mới, mỗi câu một lượt. Không có chuyên gia y tế. Vì vậy bảng cho thấy hướng thay đổi, không phải độ chính xác y khoa.
+- Nhiều câu trong nhóm để chỉnh chỉ chạy lại một phần sau lần sửa cuối.
+
 ## Tìm đúng bài
 
 60 câu có đáp án trong `eval/qa/questions.jsonl`, kho 1.017 bài tóm tắt, graph phủ 296 bài:
