@@ -4,6 +4,16 @@ Ghi vì sao dự án làm như hiện tại, kể cả những thử nghiệm kh
 
 Mỗi mục gồm: vấn đề, lựa chọn và lý do, bằng chứng, cái giá phải trả, khi nào xem lại. Mục mới thêm lên đầu.
 
+## 15. Không rút ngắn vector
+
+*27/12/2026*
+
+- **Vấn đề:** cơ sở dữ liệu lên 476 MB. Các mục trước ghi gói miễn phí của Neon có 512 MB, nên đã định rút vector từ 1.536 xuống 1.024 số để có chỗ cho graph.
+- **Chọn:** giữ nguyên. Khi kiểm tra lại, giới hạn là 1 GB mỗi dự án, theo [tài liệu của Neon](https://neon.com/docs/introduction/plans) và theo `SHOW neon.max_cluster_size`. Lý do để đổi không còn, trong khi đổi thì phải ghi lại toàn bộ bảng của app đang chạy.
+- **Đính chính:** con số 512 MB ở mục 4 và mục 8 là sai. Quyết định dùng `halfvec` vẫn giữ, vì nó giảm nửa dung lượng mà không làm tìm kiếm kém đi.
+- **Bằng chứng nếu sau này cần:** thử trên bản sao ở máy với 81 câu về bệnh, 1.024 số giữ đủ 81 đáp án trong 30 ứng viên và 78 đáp án trong 6 đoạn gần nhất, bằng với 1.536 số. 768 số làm mất một đáp án. Chưa thử qua bước rerank.
+- **Xem lại khi:** cơ sở dữ liệu vượt khoảng 800 MB.
+
 ## 14. Dùng nốt các trang CDC và NIH đã tải, và chia chỗ cho từng bài
 
 *26/12/2026*
@@ -15,7 +25,7 @@ Mỗi mục gồm: vấn đề, lựa chọn và lý do, bằng chứng, cái gi
 - **Điều kiện giữ, chốt trước khi đo:** LiveQA đúng trên 55 câu, sai không quá 1 câu, 36 câu và 45 câu về bệnh không mất đáp án trong 6 đoạn đầu.
 - **Bằng chứng, đo trên bản sao ở máy:** LiveQA đúng 61 câu, sai 0 câu, không có nguồn còn 21 câu. 81 trên 81 câu về bệnh có đáp án trong 3 đoạn đầu. So với lượt trước có 8 câu chuyển thành đúng, 2 câu đang đúng thì mất. Mức chênh này dưới 10 câu nên theo quy ước trong [EVAL.md](EVAL.md) là chưa đủ để kết luận chắc, và một trong 8 câu là nhờ mục 12.
 - **Sau khi nạp vào app:** 81 trên 81 câu về bệnh vẫn có đáp án trong 3 đoạn đầu. Với 45 câu mới, tỷ lệ đáp án đứng đầu giảm từ 0,911 xuống 0,800.
-- **Cái giá:** mỗi câu hỏi tốn khoảng 0,0022 USD, trước đó khoảng 0,0014 USD. Các bài mới chưa có graph. Cơ sở dữ liệu tăng từ 325 lên 476 MB, trong khi ước tính trước khi nạp là 405 MB. Ước tính sai vì mỗi vector được lưu cả trong bảng lẫn trong chỉ mục HNSW, tổng cộng gần 10 KB một đoạn. Gói miễn phí có 512 MB nên phải giảm dung lượng trước khi thêm tài liệu.
+- **Cái giá:** mỗi câu hỏi tốn khoảng 0,0022 USD, trước đó khoảng 0,0014 USD. Các bài mới chưa có graph. Cơ sở dữ liệu tăng từ 325 lên 476 MB, trong khi ước tính trước khi nạp là 405 MB. Ước tính sai vì mỗi vector được lưu cả trong bảng lẫn trong chỉ mục HNSW, tổng cộng gần 10 KB một đoạn. Giới hạn của gói miễn phí là 1 GB, xem mục 15.
 - **Xem lại khi:** kho lại tăng vài lần, hoặc cần giảm chi phí.
 
 ## 13. Câu hỏi cấp cứu chỉ dùng nguồn đúng chất, không có thì in câu cố định
