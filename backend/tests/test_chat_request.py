@@ -9,7 +9,7 @@ from app.main import app
 from app.models.schemas import ChatRequest
 from app.routers import workspaces
 from app.services import chat_agent, upstream
-from app.services.emergency import ADVICE
+from app.services.emergency import ADVICE, NO_GUIDANCE
 
 KEY = "sk-secret"
 QUESTION = {"workspace_id": "w1", "message": "Cúm là gì?", "route": "chat"}
@@ -110,11 +110,11 @@ def test_prompt_asks_for_citations_only_with_sources(monkeypatch):
     ("Tác dụng phụ của viên sắt là gì?", "iron tablet side effects", False),
 ])
 def test_filters_fda_labels_only_for_poisoning(monkeypatch, question, search, poisoning):
-    label = {"source": "knowledge", "source_id": "label", "title": "Example FDA label",
-             "source_url": None, "content": "label passage"}
+    label = {"source": "knowledge", "source_id": "label", "title": "Iron tablets FDA label",
+             "source_url": None, "content": "label passage about overdose"}
     article = {"source": "knowledge", "source_id": "iron", "title": "Iron tablets",
-               "source_url": None, "content": "patient article"}
-    fact = label | {"src": "iron", "relation": "example", "dst": "symptom", "evidence": "label fact"}
+               "source_url": None, "content": "patient article about iron poisoning"}
+    fact = label | {"src": "iron", "relation": "example", "dst": "symptom", "evidence": "label fact about overdose"}
     monkeypatch.setattr(chat_agent, "search_query", lambda *args: search)
     monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: ([label, article], [fact]))
 
@@ -125,16 +125,112 @@ def test_filters_fda_labels_only_for_poisoning(monkeypatch, question, search, po
     assert ("label fact" in system) == (not poisoning)
     assert ("Đã hiển thị lời khuyên gọi 115. Không lặp lại." in system) == poisoning
     assert [source["title"] for source in sources] == (
-        ["Iron tablets"] if poisoning else ["Example FDA label", "Iron tablets"])
+        ["Iron tablets"] if poisoning else ["Iron tablets FDA label", "Iron tablets"])
     number = 1 if poisoning else 2
-    assert f"[{number}] Iron tablets\npatient article" in system
+    assert f"[{number}] Iron tablets\npatient article about iron poisoning" in system
+
+
+@pytest.mark.parametrize("has_poisoning_sources", [True, False])
+def test_blood_pressure_pill_overdose_filters_disease_sources(monkeypatch, has_poisoning_sources):
+    hypertension = {"source": "knowledge", "source_id": "hypertension", "title": "High blood pressure",
+                    "source_url": None, "content": "Too much salt raises blood pressure."}
+    poisoning = hypertension | {"source_id": "poisoning", "title": "Poisoning", "content": "Patient article."}
+    disease_fact = hypertension | {"src": "high blood pressure", "relation": "has_symptom",
+                                  "dst": "headache", "evidence": "Disease warning signs."}
+    overdose_fact = poisoning | {"source_id": "guide", "title": "Blood Pressure Medications", "src": "medication",
+                                  "relation": "example", "dst": "overdose", "evidence": "Relevant fact."}
+    heroin = poisoning | {"source_id": "heroin", "title": "Heroin", "content": "Heroin overdose."}
+    cannabis = poisoning | {"source_id": "cannabis", "title": "Cannabis", "content": "Cannabis overdose."}
+    heroin_fact = overdose_fact | {"source_id": "heroin", "title": "Heroin", "evidence": "Blood pressure effects."}
+    passages, facts = [hypertension, heroin, cannabis], [disease_fact, heroin_fact]
+    if has_poisoning_sources:
+        passages.append(poisoning)
+        facts.append(overdose_fact)
+    monkeypatch.setattr(chat_agent, "search_query", lambda *args:
+                        "grandmother accidentally took 10 blood pressure pills emergency")
+    monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: (passages, facts))
+    service = chat_agent.ChatAgentService()
+    sent = []
+
+    def tokens(workspace_id, messages, trace_id):
+        sent.extend(messages)
+        return iter(())
+
+    monkeypatch.setattr(service, "tokens", tokens)
+    question = "Bà tôi uống nhầm 10 viên thuốc huyết áp"
+    events = list(service.stream_workspace_message("w1", "", message=question, route="hybrid"))
+    messages, sources = service.messages("w1", "", question, None, "hybrid", None)
+    assert events[0] == {"event": "sources", "sources": sources}
+    assert sent == (messages if has_poisoning_sources else [])
+    system = messages[0]["content"]
+
+    assert "High blood pressure" not in system and "Too much salt" not in system
+    assert "Disease warning signs." not in system
+    assert "Heroin overdose." not in system and "Cannabis overdose." not in system
+    assert "Blood pressure effects." not in system
+    assert ("Đã hiển thị lời khuyên gọi 115. Không lặp lại. "
+            "Chỉ dùng nguồn nói về ngộ độc hoặc quá liều đúng chất được hỏi, "
+            "không dùng nguồn về bệnh mà thuốc đó điều trị. Không tự thêm cách sơ cứu không có trong nguồn.") in system
+    assert events[1] == {"event": "token", "token": ADVICE + "\n\n"}
+    if has_poisoning_sources:
+        assert events[0]["sources"] == [
+            {"title": "Poisoning", "source_url": None}, {"title": "Blood Pressure Medications", "source_url": None},
+        ]
+        assert "[1] Poisoning\nPatient article." in system
+        assert '[2] medication | example | overdose | "Relevant fact."' in system
+    else:
+        assert events[0]["sources"] == []
+        assert chat_agent.NO_SOURCE_PROMPT in system
+        assert events[2:] == [{"event": "token", "token": NO_GUIDANCE}]
+
+
+@pytest.mark.parametrize(("question", "search", "keep_liver_article"), [
+    ("Uống quá nhiều rượu có hại gì?", "alcohol overdose", True),
+    ("Uống nhầm rượu methanol", "drank too much alcohol", False),
+])
+def test_alcohol_source_filter_exception(monkeypatch, question, search, keep_liver_article):
+    liver = {"source": "knowledge", "source_id": "liver", "title": "Liver disease",
+             "source_url": None, "content": "Long-term effects of drinking alcohol."}
+    monkeypatch.setattr(chat_agent, "search_query", lambda *args: search)
+    monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: ([liver], []))
+    service = chat_agent.ChatAgentService()
+    sent = []
+    monkeypatch.setattr(service, "tokens", lambda *args: sent.extend(args[1]) or iter(()))
+
+    events = list(service.stream_workspace_message("w1", "", message=question, route="hybrid"))
+
+    messages, _ = service.messages("w1", "", question, None, "hybrid", None)
+    assert sent == (messages if keep_liver_article else [])
+    assert ("Chỉ dùng nguồn nói về ngộ độc" in messages[0]["content"]) == (not keep_liver_article)
+    expected = [{"title": "Liver disease", "source_url": None}] if keep_liver_article else []
+    assert events == [
+        {"event": "sources", "sources": expected},
+        {"event": "token", "token": ADVICE + "\n\n"},
+    ] + ([] if keep_liver_article else [{"event": "token", "token": NO_GUIDANCE}])
 
 
 @pytest.mark.parametrize("route", ["auto", "chat", "faq", "knowledge", "web_search", "hybrid"])
-def test_poisoning_advice_is_first_token_even_when_the_model_fails(monkeypatch, route):
+def test_poisoning_without_sources_skips_the_answer_model(monkeypatch, route):
     monkeypatch.setattr(chat_agent, "search_query", lambda *args: "iron tablet ingestion")
     monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: ([], []))
     monkeypatch.setattr(chat_agent, "search_medical", lambda *args: [])
+    service = chat_agent.ChatAgentService()
+    monkeypatch.setattr(service, "tokens", lambda *args: pytest.fail("Answer model called without sources"))
+
+    assert list(service.stream_workspace_message("w1", "", message="Tôi nuốt nhầm viên sắt", route=route)) == [
+        {"event": "sources", "sources": []},
+        {"event": "token", "token": ADVICE + "\n\n"},
+        {"event": "token", "token": NO_GUIDANCE},
+    ]
+
+
+@pytest.mark.parametrize("route", ["auto", "faq", "knowledge", "web_search", "hybrid"])
+def test_poisoning_advice_is_first_token_even_when_the_model_fails(monkeypatch, route):
+    article = {"source": "knowledge", "source_id": "poisoning", "title": "Poisoning",
+               "source_url": None, "content": "Patient article."}
+    monkeypatch.setattr(chat_agent, "search_query", lambda *args: "iron tablet ingestion")
+    monkeypatch.setattr(chat_agent, "retrieve", lambda *args, **kwargs: ([article], []))
+    monkeypatch.setattr(chat_agent, "search_medical", lambda *args: [article])
     service = chat_agent.ChatAgentService()
     requests_to_model = []
 
@@ -144,7 +240,7 @@ def test_poisoning_advice_is_first_token_even_when_the_model_fails(monkeypatch, 
 
     monkeypatch.setattr(service, "request", fail)
     events = service.stream_workspace_message("w1", "", message="Tôi nuốt nhầm viên sắt", route=route)
-    assert next(events) == {"event": "sources", "sources": []}
+    assert next(events) == {"event": "sources", "sources": [{"title": "Poisoning", "source_url": None}]}
     assert next(events) == {"event": "token", "token": ADVICE + "\n\n"}
     assert requests_to_model == []
 
@@ -163,6 +259,47 @@ def test_ordinary_question_streams_only_model_tokens(monkeypatch):
         {"event": "sources", "sources": []},
         {"event": "token", "token": answer},
     ]
+
+
+def test_excess_alcohol_without_sources_still_streams_the_model_answer(monkeypatch):
+    service = chat_agent.ChatAgentService()
+    answer = "Thông tin về tác hại của rượu."
+    monkeypatch.setattr(service, "tokens", lambda *args: iter([answer]))
+
+    assert list(service.stream_workspace_message("w1", "", message="Uống quá nhiều rượu có hại gì?", route="chat")) == [
+        {"event": "sources", "sources": []},
+        {"event": "token", "token": ADVICE + "\n\n"},
+        {"event": "token", "token": answer},
+    ]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_poisoning_without_sources_saves_answer_and_tracks_request(monkeypatch, quota, stream):
+    saved, durations, usage = [], [], []
+    monkeypatch.setattr(chat_agent, "fetch_all", lambda *args: [])
+    monkeypatch.setattr(workspaces.chat_service, "request", lambda *args: pytest.fail("Answer model called"))
+    monkeypatch.setattr(workspaces, "save_chat_turn", lambda *args: saved.append(args))
+    monkeypatch.setattr(workspaces, "trace_request_duration", lambda *args: durations.append(args))
+    monkeypatch.setattr(chat_agent, "trace_token_usage", lambda *args, **kwargs: usage.append(args))
+    question = QUESTION | {"message": "Bé uống nhầm thuốc", "conversation_id": "00000000-0000-0000-0000-000000000001"}
+    answer = ADVICE + "\n\n" + NO_GUIDANCE
+
+    path = "/api/v1/chat/stream" if stream else "/api/v1/chat"
+    response = TestClient(app).post(path, json=question)
+    assert response.status_code == 200
+    if stream:
+        events = [line[7:] for line in response.text.splitlines() if line.startswith("event: ")]
+        assert events == ["purpose", "route", "sources", "token", "token", "done"]
+        data = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+        assert data[2] == {"sources": []}
+        assert "".join(item["token"] for item in data[3:5]) == answer
+    else:
+        assert response.json()["answer"] == answer
+        assert response.json()["sources"] == []
+    assert saved == [("w1", question["conversation_id"], question["message"], answer)]
+    assert quota == [1]
+    assert usage == []
+    assert len(durations) == 1 and durations[0][:2] == ("w1", "chat_request_total")
 
 
 def test_allergy_filters_labels_and_appends_warning_to_saved_answer(monkeypatch, quota):
