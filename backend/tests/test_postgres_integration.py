@@ -123,6 +123,31 @@ def test_workspace_and_vector_search(client, provider):
     assert {"title": "Cúm là gì?", "source_url": None} in answer["sources"] and len(answer["sources"]) == 2
 
 
+def test_dense_chunks_caps_each_article_before_limiting_candidates(client):
+    assert client.post("/api/v1/workspaces", json={"workspace_id": "left"}).status_code == 201
+    add_article("left", "long", vector(1, 39 / 64))
+    with postgres.connect() as connection, connection.cursor() as cursor:
+        cursor.executemany(
+            "INSERT INTO knowledge_chunks (workspace_id, knowledge_id, position, content, embedding) "
+            "VALUES ('left', 'long', %s, %s, %s::halfvec)",
+            [(position, f"Passage {position}", vector(1, (39 - position) / 64)) for position in range(1, 40)],
+        )
+    for index in range(30):
+        add_article("left", f"short-{index}", vector(1, 1 + index / 16))
+
+    nearest = [("long", position) for position in (39, 38, 37)]
+    for articles, expected in (
+        (None, nearest + [(f"short-{index}", 0) for index in range(27)]),
+        (["short-2", "long", "short-1"], nearest + [("short-1", 0), ("short-2", 0)]),
+    ):
+        rows = rag_service._dense_chunks("left", vector(1, 0), articles)
+        assert [(row["source_id"], row["position"]) for row in rows] == expected
+        scores = [row["score"] for row in rows]
+        assert scores == sorted(scores, reverse=True)
+        assert rows[0] == {"source": "knowledge", "source_id": "long", "position": 39, "title": "Long",
+                           "source_url": "https://example.org/long", "content": "Passage 39", "score": 1.0}
+
+
 def test_graph_adds_facts_and_candidates_of_this_workspace_only(client, provider, monkeypatch):
     monkeypatch.setattr(rag_service, "CANDIDATE_LIMIT", 1)  # plain retrieval finds only the nearest passage
     for workspace in ("left", "right"):

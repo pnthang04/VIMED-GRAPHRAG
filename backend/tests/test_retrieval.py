@@ -8,7 +8,9 @@ def passages(name, count):
 
 def test_graph_adds_passages_and_never_replaces_one(monkeypatch):
     """Fused as a third ranking, the graph once pushed the passage that held the answer out of the list."""
-    near, linked, reranked = passages("near", 20), passages("linked", 20), []
+    count = rag_service.RERANK_LIMIT + 1
+    near, linked, reranked = passages("near", count), passages("linked", 20), []
+    monkeypatch.setattr(rag_service, "CANDIDATE_LIMIT", count)  # exercise the rerank cutoff independently
     monkeypatch.setattr(rag_service, "embed_texts", lambda *args: [[1.0]])
     monkeypatch.setattr(rag_service, "_sparse_chunks", lambda *args: [])
     monkeypatch.setattr(rag_service, "_graph_edges", lambda *args: [
