@@ -35,6 +35,7 @@ TERM_SIMILARITY = 0.90  # lower values mix up symptoms: "loss of smell" is 0.83 
 REVERSE_FACTS = 20  # diseases listed for "which diseases cause ..."
 TOTAL_GRAPH_FACTS = 30
 REVERSE_EVIDENCE_LENGTH = 160
+ADVICE_PATTERN = r"\m(avoid|avoiding|quit|quitting|stop)\M"  # "avoid smoke" is advice, not proof that smoke causes the disease
 
 
 def _trace_usage(
@@ -273,9 +274,10 @@ def _reverse_facts(workspace_id: str, term_vectors: list[str]) -> list[dict]:
                JOIN graph_nodes s ON s.id = e.src
                JOIN graph_nodes d ON d.id = e.dst
                WHERE (CASE WHEN e.dst = m.id THEN e.src ELSE e.dst END) NOT IN (SELECT id FROM matched)
+                 AND NOT (e.relation = 'has_risk_factor' AND e.evidence_text ~* %(advice)s)
                ORDER BY m.similarity DESC, e.id, m.term""",
             {"vectors": term_vectors, "workspace": workspace_id, "nodes": TERM_NODES,
-             "similarity": TERM_SIMILARITY, "evidence": REVERSE_EVIDENCE_LENGTH},
+             "similarity": TERM_SIMILARITY, "evidence": REVERSE_EVIDENCE_LENGTH, "advice": ADVICE_PATTERN},
         )
     except (UndefinedTable, UndefinedColumn, UndefinedFunction):
         return []

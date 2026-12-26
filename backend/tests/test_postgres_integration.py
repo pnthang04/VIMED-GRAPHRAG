@@ -137,6 +137,8 @@ def test_reverse_graph_matches_terms_and_respects_workspace(client, provider, mo
                  dst_embedding=symptom, evidence="x" * 180)
     add_fact(names[-1], names[-1], "joint pain", vector(-1, -1), dst_embedding=joint)
     add_fact(names[0], names[0], "smoke exposure", condition, dst_embedding=smoke, relation="has_risk_factor")
+    add_fact(names[1], names[1], "smoke exposure", vector(-1, -1), dst_embedding=smoke, relation="has_risk_factor",
+             evidence="Avoid smoke exposure")  # advice does not make it a cause
     add_fact(names[0], "night sweats alias", "night sweats", symptom)
     add_fact(names[0], "unrelated condition", "other finding", vector(-1, -1), dst_embedding=vector(1, -1))
     add_article("right", "private", symptom)
