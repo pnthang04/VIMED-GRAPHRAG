@@ -4,7 +4,7 @@
 # ViMed-GraphRAG
 
 **Medical Q&A in Vietnamese, with links back to the source articles.**<br>
-Searches 2,441 articles from MedlinePlus, CDC, NIH and FDA drug labels by vector, keyword and knowledge graph.
+Searches 4,734 articles from MedlinePlus, CDC, NIH and FDA drug labels by vector, keyword and knowledge graph.
 
 [![CI](https://github.com/pnthang04/VIMED-GRAPHRAG/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pnthang04/VIMED-GRAPHRAG/actions/workflows/ci.yml)
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-3776ab)
@@ -86,16 +86,16 @@ flowchart LR
 - **Only what the sources say.** The prompt asks for a source number after each point and a plain statement when the sources have no answer. The page lists only the articles that were cited.
 - **No invented doses.** A sentence that states an amount of medicine not found in the sources is dropped before it is shown.
 - **One database.** Articles, vectors, graph, conversations and costs all live in PostgreSQL, with no separate graph database.
-- **Capped spending.** A question costs about 0.0015 USD. There is a daily question limit, an answer length limit, and a record of the tokens and cost of every call.
+- **Capped spending.** A question costs about 0.0022 USD. There is a daily question limit, an answer length limit, and a record of the tokens and cost of every call.
 
 ## Data
 
 | Articles | Passages | Relations | Articles in the graph |
 |---:|---:|---:|---:|
-| 2,441 | 23,499 | 19,090 | 1,017 |
+| 4,734 | 38,801 | 19,090 | 1,017 |
 
 - **1,017 summaries** from the [official MedlinePlus XML file](https://medlineplus.gov/xml.html) of 23 December 2026.
-- **666 full-length pages** from CDC, NIH institutes and the Office on Women's Health on 90 common conditions, collected on 24 December 2026. They are not in the graph yet.
+- **2,959 full-length pages** from CDC, NIH institutes, the Office on Women's Health and the MedlinePlus lab test section, collected on 24 December 2026. They are not in the graph yet.
 - **758 drug articles** made from FDA prescription labels through [openFDA](https://open.fda.gov/), collected on 25 December 2026. They are not in the graph yet.
 
 The articles are not in this repository. Sources and terms of use: [NOTICE.md](NOTICE.md).
@@ -106,7 +106,7 @@ The National Library of Medicine, CDC and NIH have not reviewed or endorsed this
 
 ## Limits
 
-- **An answer can be wrong even when it cites a source.** Read the original article. On the 104 real questions of LiveQA, 55 answers were correct, 1 was wrong and 31 said the sources had no answer. The judge was an AI model, see [docs/EVAL.md](docs/EVAL.md).
+- **An answer can be wrong even when it cites a source.** Read the original article. On the 104 real questions of LiveQA, 61 answers were correct, none was graded wrong and 21 said the sources had no answer. The judge was an AI model, see [docs/EVAL.md](docs/EVAL.md).
 - The labels follow US rules and leave out over-the-counter drugs. Names and doses can differ from those sold in Vietnam.
 - The graph comes from the 1,017 summaries, not yet from the full-length pages, and still misses many relations.
 - The chat page has one shared account.
