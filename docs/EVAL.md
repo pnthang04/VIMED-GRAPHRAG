@@ -32,7 +32,7 @@ Kết quả lần đầu, ngày 25/12/2026, kho 1.683 bài, GraphRAG bật:
 - **Điểm yếu lớn nhất là thiếu nguồn, không phải trả lời sai:** 51 câu app nói nguồn không có thông tin, chỉ 1 câu có ý sai. Câu sai khẳng định khói thuốc thụ động gây thoái hóa điểm vàng, suy ra từ tài liệu về hút thuốc chủ động.
 - **Câu hỏi về thuốc kém nhất:** đúng 4 trên 35 câu, vì kho chưa có nguồn riêng về thuốc.
 - **Thử thêm 758 bài từ nhãn thuốc FDA:** đúng 0,519 (54 câu), sai 0,029 (3 câu), không có nguồn 0,308, average 1,433. Riêng về thuốc đúng 0,571. 19 câu chuyển thành đúng, 3 câu đang đúng thì mất. Vì câu sai tăng nên đã gỡ khỏi app, lý do ở [DECISIONS.md](DECISIONS.md) mục 9. Lượt này chạy cùng thay đổi `ef_search` ở mục 10, và người chấm biết câu trả lời thuộc lượt nào.
-- **Kho hiện tại, 2.441 bài có nhãn thuốc FDA**, đo sau khi thêm lời khuyên cấp cứu bằng code (DECISIONS mục 11):
+- **Kho 2.441 bài có nhãn thuốc FDA**, đo sau khi thêm lời khuyên cấp cứu bằng code (DECISIONS mục 11):
 
 | Nhóm | Số câu | Đúng (3 và 4) | Đúng và đủ (4) | Lạc ý (2) | Sai (1) | Không có nguồn (N) | average |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -42,6 +42,16 @@ Kết quả lần đầu, ngày 25/12/2026, kho 1.683 bài, GraphRAG bật:
 
 - **So với lần đầu:** 19 câu chuyển thành đúng, 2 câu đang đúng thì mất. Phần tăng gần như chỉ nằm ở câu hỏi về thuốc.
 - **Câu sai:** gợi ý amoxicillin cho người dị ứng penicillin. Đã sửa ở DECISIONS mục 12 và hỏi lại thì đúng, nhưng bảng giữ số trước khi sửa. Phần sửa chỉ tác động tới 2 trên 104 câu nên không đo lại cả bộ.
+- **Kho hiện tại, 4.734 bài**, mỗi bài góp tối đa 3 đoạn, rerank đọc 30 đoạn (DECISIONS mục 14), ngày 26/12/2026:
+
+| Nhóm | Số câu | Đúng (3 và 4) | Đúng và đủ (4) | Lạc ý (2) | Sai (1) | Không có nguồn (N) | average |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Tất cả | 104 | 0,587 | 0,240 | 0,212 | 0,000 | 0,202 | 1,625 |
+| Thuốc, thực phẩm bổ sung | 35 | 0,571 | 0,200 | 0,229 | 0,000 | 0,200 | 1,571 |
+| Còn lại | 69 | 0,594 | 0,261 | 0,203 | 0,000 | 0,203 | 1,652 |
+
+- **So với kho 2.441 bài:** 8 câu chuyển thành đúng, 2 câu đang đúng thì mất. Dưới 10 câu nên chưa đủ để kết luận chắc. Một trong 8 câu là câu dị ứng penicillin, đúng nhờ phần sửa ở mục 12 chứ không nhờ bài mới.
+- **Không có câu bị chấm sai không có nghĩa là app luôn đúng:** nhiều câu trả lời còn thiếu ý, và người chấm không phải chuyên gia y tế.
 - **Không hoàn toàn độc lập:** lỗi quá liều sắt và lỗi dị ứng đều lộ ra từ chính bộ này. Cách sửa được thử trên câu hỏi khác.
 - **Đo trên bản sao:** lượt này tìm trên máy cá nhân bằng cách quét toàn bộ vector và so khớp từ khóa gần giống PostgreSQL, để không đụng tới app thật khi chưa biết kết quả. App dùng chỉ mục HNSW nên có thể lệch vài câu.
 - Mỗi câu chỉ được chấm một lượt. Đáp án mẫu có từ năm 2017; câu hỏi tuổi tiêm vắc xin zona được chấm theo khuyến cáo hiện nay.
