@@ -4,6 +4,17 @@ Ghi vì sao dự án làm như hiện tại, kể cả những thử nghiệm kh
 
 Mỗi mục gồm: vấn đề, lựa chọn và lý do, bằng chứng, cái giá phải trả, khi nào xem lại. Mục mới thêm lên đầu.
 
+## 13. Câu hỏi cấp cứu chỉ dùng nguồn đúng chất, không có thì in câu cố định
+
+*26/12/2026*
+
+- **Vấn đề:** hỏi "uống nhầm 10 viên thuốc huyết áp", app khuyên gọi 115 rồi liệt kê dấu hiệu của huyết áp quá cao, lấy từ bài về bệnh mà thuốc đó điều trị. Quá liều thuốc này nguy hiểm vì tụt huyết áp. Ngoài ra, "uống quá nhiều cà phê" bị coi là ngộ độc.
+- **Chọn:** với câu hỏi ngộ độc, một nguồn chỉ được giữ khi có nhắc tới ngộ độc hoặc quá liều, và tiêu đề trùng chất được hỏi hoặc là bài sơ cứu chung. Không còn nguồn nào thì app in câu cố định, nhắc những điều cần nói khi gọi 115, và không gọi mô hình. Đồ uống hằng ngày không còn bị coi là ngộ độc. Uống nhiều rượu vẫn hiện lời khuyên nhưng giữ các bài về tác hại lâu dài.
+- **Cách khác:** chỉ lọc theo từ khóa và dặn thêm trong prompt. Đã thử: app chuyển sang trích bài về heroin và cần sa, và khi hết nguồn thì mô hình tự nghĩ ra cách sơ cứu dù đã bị cấm.
+- **Bằng chứng:** 12 câu do AI soạn và chốt trước khi sửa. 8 trên 8 câu cấp cứu không còn dùng nguồn sai hay cách sơ cứu không có nguồn, 4 trên 4 câu hỏi thường vẫn trả lời được. Cách sửa thứ hai được chọn sau khi xem kết quả lần đầu trên chính 12 câu này, nên đây là bộ để chỉnh, không phải để báo cáo.
+- **Cái giá:** app trả lời ít hơn. Bài đúng nhưng tiêu đề không có tên chất sẽ bị bỏ, ví dụ ngộ độc nấm trong bài về ngộ độc thực phẩm.
+- **Xem lại khi:** có nguồn riêng về xử trí ngộ độc từng loại thuốc.
+
 ## 12. Người cần tránh một thuốc thì không được gợi ý thuốc cùng nhóm
 
 *25/12/2026*

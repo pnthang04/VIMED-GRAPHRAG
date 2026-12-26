@@ -8,7 +8,9 @@ from app.config import CHAT_AGENT_MODEL_NAME, CHAT_MAX_TOKENS, OPENROUTER_API_KE
 from app.database.postgres import fetch_all
 from app.services.allergy import allergy_warning, families_to_avoid, names_blocked_drug
 from app.services.dose_check import only_sourced_amounts
-from app.services.emergency import ADVICE, is_poisoning, without_us_numbers
+from app.services.emergency import (
+    ADVICE, NO_GUIDANCE, covers_poisoning, is_excess_alcohol, is_poisoning, without_us_numbers,
+)
 from app.services.query_rewrite import search_query
 from app.services.query_router import choose_chat_route, ROUTER_PROMPT
 from app.services.langsmith import span
@@ -58,7 +60,7 @@ def build_context(passages: list[dict], facts: list[dict]) -> tuple[str, list[di
 class ChatAgentService:
     def messages(self, workspace_id, system_prompt, message, conversation_id, route, trace_id):
         """Return the chat messages and the numbered sources they refer to."""
-        messages, sources, _, _ = self._prepare_messages(
+        messages, sources, _, _, _ = self._prepare_messages(
             workspace_id, system_prompt, message, conversation_id, route, trace_id)
         return messages, sources
 
@@ -81,9 +83,15 @@ class ChatAgentService:
             if search:
                 passages, facts = retrieve(workspace_id, message, route, trace_id, search=search)
         poisoning = is_poisoning(message, search)
+        # drinking too much alcohol is mostly asked about long-term harm, so those articles stay
+        acute = poisoning and not is_excess_alcohol(message if is_poisoning(message) else search)
         if poisoning:
             passages = [item for item in passages if "fda label" not in item["title"].casefold()]
             facts = [item for item in facts if "fda label" not in item["title"].casefold()]
+        if acute:
+            passages = [item for item in passages if covers_poisoning(item["title"], search, item["content"])]
+            facts = [item for item in facts
+                     if covers_poisoning(item["title"], search, item["src"], item["dst"], item["evidence"])]
         elif avoid:
             def keep(item):
                 title = item["title"]
@@ -95,6 +103,9 @@ class ChatAgentService:
         system = DEFAULT_SYSTEM_PROMPT + "\n" + ROUTER_PROMPT + "\nCấu hình workspace: " + system_prompt
         if poisoning:
             system += "\nĐã hiển thị lời khuyên gọi 115. Không lặp lại."
+        if acute:
+            system += (" Chỉ dùng nguồn nói về ngộ độc hoặc quá liều đúng chất được hỏi, "
+                       "không dùng nguồn về bệnh mà thuốc đó điều trị. Không tự thêm cách sơ cứu không có trong nguồn.")
         if avoid:
             system += (f"\nNgười dùng cần tránh nhóm {', '.join(sorted(avoid))}. "
                        "Không đề xuất thuốc cùng nhóm hoặc có thể dị ứng chéo.")
@@ -103,7 +114,7 @@ class ChatAgentService:
         elif route != "chat":
             system += "\n" + (NO_SOURCE_PROMPT if search else SMALL_TALK_PROMPT)
         messages = [{"role": "system", "content": system}, *history, {"role": "user", "content": message}]
-        return messages, sources, poisoning, avoid
+        return messages, sources, poisoning, acute, avoid
 
     def request(self, messages):
         return post(f"{OPENROUTER_BASE_URL}/chat/completions", OPENROUTER_API_KEY, {
@@ -115,11 +126,14 @@ class ChatAgentService:
     def stream_workspace_message(self, workspace_id, system_prompt, *,
                                  message, trace_id=None, conversation_id=None, route="auto"):
         """Yield one sources event, then the answer's tokens."""
-        messages, sources, poisoning, avoid = self._prepare_messages(
+        messages, sources, poisoning, acute, avoid = self._prepare_messages(
             workspace_id, system_prompt, message, conversation_id, route, trace_id)
         yield {"event": "sources", "sources": sources}
         if poisoning:
             yield {"event": "token", "token": ADVICE + "\n\n"}
+        if acute and not sources:
+            yield {"event": "token", "token": NO_GUIDANCE}
+            return
         known = "\n".join(item["content"] for item in messages)
         answer = []
         for text in only_sourced_amounts(self.tokens(workspace_id, messages, trace_id), known):
