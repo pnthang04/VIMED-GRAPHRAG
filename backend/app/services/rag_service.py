@@ -19,9 +19,11 @@ from app.services.upstream import post_json
 logger = logging.getLogger("app")
 
 RRF_K = 60
-CANDIDATE_LIMIT = 20  # per search
+CANDIDATE_LIMIT = 30  # per search
 HNSW_EF_SEARCH = 400  # the default, 40, missed the nearest passages of some questions once the library reached 24,000
-RERANK_LIMIT = 15  # the reranker is the most expensive call of a question, so it only reads the best candidates
+DENSE_CHUNK_SCAN_LIMIT = 200  # overfetch before capping articles, below HNSW_EF_SEARCH
+ARTICLE_LIMIT = 3  # keep long articles from crowding out other matches
+RERANK_LIMIT = 30  # the reranker is the most expensive call of a question, so it only reads the best candidates
 CONTEXT_LIMIT = 6
 GRAPH_NODES = 10  # entities nearest to the question
 GRAPH_EDGES = 50  # their facts; the articles of these facts become candidates
@@ -156,14 +158,31 @@ def _dense_faqs(workspace_id: str, query_vector: str) -> list[dict]:
 
 
 def _dense_chunks(workspace_id: str, query_vector: str, articles: list[str] | None = None) -> list[dict]:
-    """Nearest chunks, only from the given articles when there are any."""
+    """Nearest chunks capped per article, restricted to the given articles when provided."""
     only = "AND c.knowledge_id = ANY(%(articles)s)" if articles else ""
     return _vector_search(
-        f"""SELECT {CHUNK_COLUMNS}, 1 - (c.embedding <=> %(vector)s::halfvec) AS score
+        f"""WITH nearest AS (
+               SELECT c.knowledge_id, c.position, c.embedding <=> %(vector)s::halfvec AS distance
+               FROM knowledge_chunks c
+               WHERE c.workspace_id = %(workspace)s AND c.embedding IS NOT NULL {only}
+               ORDER BY c.embedding <=> %(vector)s::halfvec LIMIT %(scan_limit)s
+           ), kept AS (
+               SELECT knowledge_id, position, distance
+               FROM (
+                   SELECT knowledge_id, position, distance,
+                          row_number() OVER (PARTITION BY knowledge_id ORDER BY distance) AS article_rank
+                   FROM nearest
+               ) ranked
+               WHERE article_rank <= %(article_limit)s
+               ORDER BY distance LIMIT %(limit)s
+           )
+           SELECT {CHUNK_COLUMNS}, 1 - kept.distance AS score
            FROM {CHUNK_TABLES}
-           WHERE c.workspace_id = %(workspace)s AND c.embedding IS NOT NULL {only}
-           ORDER BY c.embedding <=> %(vector)s::halfvec LIMIT %(limit)s""",
-        {"vector": query_vector, "workspace": workspace_id, "articles": articles, "limit": CANDIDATE_LIMIT},
+           JOIN kept ON kept.knowledge_id = c.knowledge_id AND kept.position = c.position
+           WHERE c.workspace_id = %(workspace)s
+           ORDER BY kept.distance""",
+        {"vector": query_vector, "workspace": workspace_id, "articles": articles,
+         "scan_limit": DENSE_CHUNK_SCAN_LIMIT, "article_limit": ARTICLE_LIMIT, "limit": CANDIDATE_LIMIT},
     )
 
 

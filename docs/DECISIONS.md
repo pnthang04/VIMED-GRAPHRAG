@@ -4,6 +4,19 @@ Ghi vì sao dự án làm như hiện tại, kể cả những thử nghiệm kh
 
 Mỗi mục gồm: vấn đề, lựa chọn và lý do, bằng chứng, cái giá phải trả, khi nào xem lại. Mục mới thêm lên đầu.
 
+## 14. Dùng nốt các trang CDC và NIH đã tải, và chia chỗ cho từng bài
+
+*26/12/2026*
+
+- **Vấn đề:** 31 trên 104 câu LiveQA bị trả lời là không có nguồn. Trong khi đó đã tải 3.142 trang mà mới dùng 666, vì trước đây chỉ chọn 90 bệnh để trích graph.
+- **Chọn:** thêm 2.293 bài, 15.302 đoạn. Lấy mọi trang đã tải, trừ trang trùng địa chỉ, trang có trên 80% nội dung nằm trong trang khác và trang không viết cho người bệnh. Không chọn theo câu hỏi kiểm tra. Tiêu đề bỏ nhãn hiệu PDQ, vì [NCI](https://www.cancer.gov/policies/copyright-reuse) chỉ cho dùng nhãn này trên bản giữ nguyên.
+- **Chia chỗ:** mỗi bài góp tối đa 3 đoạn, và rerank đọc 30 đoạn thay vì 15. Khi mới thêm bài mà giữ cách cũ, câu "đường huyết bao nhiêu thì phải thử ketone" mất đáp án vì hai bài dài về xét nghiệm ketone chiếm gần hết chỗ. Cách chia này được chọn trên đúng câu đó, thuộc bộ dùng để chỉnh.
+- **Cách khác:** giữ 15 đoạn và chỉ giới hạn số đoạn mỗi bài thì vẫn mất câu trên. Giới hạn 2 đoạn mỗi bài thì mất một câu khác. Bỏ các trang xét nghiệm thì mất luôn nội dung có ích.
+- **Điều kiện giữ, chốt trước khi đo:** LiveQA đúng trên 55 câu, sai không quá 1 câu, 36 câu và 45 câu về bệnh không mất đáp án trong 6 đoạn đầu.
+- **Bằng chứng, đo trên bản sao ở máy:** LiveQA đúng 61 câu, sai 0 câu, không có nguồn còn 21 câu. 81 trên 81 câu về bệnh có đáp án trong 3 đoạn đầu. So với lượt trước có 8 câu chuyển thành đúng, 2 câu đang đúng thì mất. Mức chênh này dưới 10 câu nên theo quy ước trong [EVAL.md](EVAL.md) là chưa đủ để kết luận chắc, và một trong 8 câu là nhờ mục 12.
+- **Cái giá:** mỗi câu hỏi tốn khoảng 0,0022 USD, trước đó khoảng 0,0014 USD. Các bài mới chưa có graph.
+- **Xem lại khi:** kho lại tăng vài lần, hoặc cần giảm chi phí.
+
 ## 13. Câu hỏi cấp cứu chỉ dùng nguồn đúng chất, không có thì in câu cố định
 
 *26/12/2026*
