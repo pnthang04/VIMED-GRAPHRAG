@@ -11,9 +11,25 @@ import httpx
 
 logger = logging.getLogger("vimed")
 
-MAX_QUESTION_LENGTH = 4000  # the backend rejects longer messages
+MAX_QUESTION_LENGTH = 1000  # the backend rejects longer messages
 DISCLAIMER = "Thông tin chỉ mang tính tham khảo, không thay thế việc thăm khám hoặc tư vấn của bác sĩ. Nếu là tình huống cấp cứu, hãy gọi 115."
 INCOMPLETE = "Câu trả lời bị ngắt giữa chừng nên chưa đầy đủ."
+
+
+EMERGENCY = " Nếu là tình huống cấp cứu, hãy gọi 115 ngay."  # a refused question gets no answer and no disclaimer
+LIMIT_MESSAGES = {
+    "too_fast": "Bạn hỏi quá nhanh. Vui lòng chờ một phút." + EMERGENCY,
+    "daily_limit": "Hôm nay đã hết lượt hỏi. Vui lòng quay lại ngày mai." + EMERGENCY,
+    "daily_budget": "Hôm nay đã hết ngân sách. Vui lòng quay lại ngày mai." + EMERGENCY,
+}
+
+
+def limit_message(response: httpx.Response, fallback: str) -> str:
+    try:
+        code = response.json()["error"]["code"]
+    except (ValueError, KeyError, TypeError):
+        return fallback
+    return LIMIT_MESSAGES.get(code, fallback) if isinstance(code, str) else fallback
 
 
 class LoginGuard:
@@ -85,6 +101,8 @@ async def ask(client, question, sources, on_token) -> bool:
     """
     try:
         async with client.stream("POST", "/api/v1/chat/stream", json=question) as response:
+            if response.status_code == 429:
+                await response.aread()
             response.raise_for_status()
             async for event, data in read_events(response.aiter_text()):
                 if event == "sources":

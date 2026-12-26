@@ -14,8 +14,11 @@ import os
 import re
 from fastapi import HTTPException
 
+from pydantic import ValidationError
+
 from app.config import settings
 from app.database.postgres import connect, execute, fetch_one
+from app.models.schemas import FAQBatchInput
 from app.services.rag_service import embed_texts, vector_literal
 
 logger = logging.getLogger("app")
@@ -136,11 +139,13 @@ def _parse_faq_excel(data: bytes) -> list[dict]:
 
 def parse_faq_table(filename: str, data: bytes) -> list[dict]:
     suffix = validate_upload(filename, data, {".csv", ".xlsx"})
-    if suffix == ".csv":
-        return _parse_faq_csv(data)
-    elif suffix == ".xlsx":
-        return _parse_faq_excel(data)
-    raise ValueError(f"Chỉ hỗ trợ file Excel (.xlsx, .xls) hoặc .csv (file gửi: {suffix})")
+    pairs = _parse_faq_csv(data) if suffix == ".csv" else _parse_faq_excel(data)
+    if pairs:
+        try:
+            FAQBatchInput(faqs=pairs)
+        except ValidationError:
+            raise HTTPException(422, detail={"code": "validation_error", "message": "Số lượng hoặc độ dài câu hỏi và câu trả lời vượt giới hạn"}) from None
+    return pairs
 
 
 def ensure_workspace(workspace_id: str) -> dict:

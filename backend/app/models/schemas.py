@@ -4,12 +4,17 @@ from pydantic import BaseModel, Field
 from uuid import UUID
 
 
+QUESTION_MAX_LENGTH = 1000
 MESSAGE_MAX_LENGTH = 4000
+SYSTEM_PROMPT_MAX_LENGTH = 4000
+FAQ_BATCH_MAX_LENGTH = 200
+KNOWLEDGE_CONTENT_MAX_LENGTH = 200000
+TITLE_MAX_LENGTH = 500
 
 
 class ChatRequest(BaseModel):
     workspace_id: str = Field(..., min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
-    message: str = Field(..., min_length=1, max_length=MESSAGE_MAX_LENGTH)
+    message: str = Field(..., min_length=1, max_length=QUESTION_MAX_LENGTH)
     conversation_id: Optional[UUID] = None
     route: Optional[Literal["auto", "chat", "faq", "knowledge", "web_search", "hybrid"]] = "auto"
 
@@ -27,7 +32,7 @@ class ChatResponse(BaseModel):
 
 
 class RetrieveRequest(BaseModel):
-    query: str = Field(..., min_length=1, max_length=MESSAGE_MAX_LENGTH)
+    query: str = Field(..., min_length=1, max_length=QUESTION_MAX_LENGTH)
     graph: Optional[bool] = None  # null means the GRAPH_ENABLED setting
     limit: int = Field(default=6, ge=1, le=20)
 
@@ -56,7 +61,7 @@ class WorkspaceCreate(BaseModel):
 
 
 class WorkspaceConfigUpdate(BaseModel):
-    system_prompt: str
+    system_prompt: str = Field(..., max_length=SYSTEM_PROMPT_MAX_LENGTH)
 
 
 class RecommendKeywordInput(BaseModel):
@@ -70,21 +75,21 @@ class RecommendKeywordUpdate(BaseModel):
 
 class FAQInput(BaseModel):
     id: Optional[str] = None
-    question: str = Field(..., min_length=1)
-    answer: str = Field(..., min_length=1)
+    question: str = Field(..., min_length=1, max_length=QUESTION_MAX_LENGTH)
+    answer: str = Field(..., min_length=1, max_length=MESSAGE_MAX_LENGTH)
 
 
 class FAQBatchInput(BaseModel):
-    faqs: List[FAQInput] = Field(..., min_length=1)
+    faqs: List[FAQInput] = Field(..., min_length=1, max_length=FAQ_BATCH_MAX_LENGTH)
 
 
 class KnowledgeTextInput(BaseModel):
     type: Literal["text"]
-    title: str = Field(..., min_length=1)
-    content: str = Field(..., min_length=1, max_length=200000)
+    title: str = Field(..., min_length=1, max_length=TITLE_MAX_LENGTH)
+    content: str = Field(..., min_length=1, max_length=KNOWLEDGE_CONTENT_MAX_LENGTH)
     source_url: Optional[str] = Field(None, max_length=2000, pattern=r"^https?://[^\s<>\"]+$")
 
 
 class KnowledgeTextUpdate(BaseModel):
-    title: Optional[str] = Field(None, min_length=1)
-    content: Optional[str] = Field(None, min_length=1)
+    title: Optional[str] = Field(None, min_length=1, max_length=TITLE_MAX_LENGTH)
+    content: Optional[str] = Field(None, min_length=1, max_length=KNOWLEDGE_CONTENT_MAX_LENGTH)

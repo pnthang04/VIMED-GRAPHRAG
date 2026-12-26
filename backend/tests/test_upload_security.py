@@ -16,11 +16,13 @@ def upload(filename, data):
 
 def test_oversized_upload_rejected_before_processing(monkeypatch):
     monkeypatch.setattr(settings, "API_KEY", "")
+    monkeypatch.setattr(settings, "DAILY_BUDGET_USD", 0)
     monkeypatch.setattr(settings, "MAX_UPLOAD_BYTES", 8)
     assert upload("record.pdf", b"x" * 9).status_code == 413
 
 
 def test_unsupported_upload_extension_rejected(monkeypatch):
     monkeypatch.setattr(settings, "API_KEY", "")
+    monkeypatch.setattr(settings, "DAILY_BUDGET_USD", 0)
     assert upload("payload.exe", b"MZ").status_code == 415
     assert upload("payload.pdf", b"MZ").status_code == 415

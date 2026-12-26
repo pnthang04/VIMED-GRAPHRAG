@@ -4,7 +4,7 @@ import os
 import chainlit as cl
 import httpx
 
-from chat_client import MAX_QUESTION_LENGTH, LoginGuard, ask, finish_answer, is_ready, wait_until_ready
+from chat_client import MAX_QUESTION_LENGTH, LoginGuard, ask, finish_answer, is_ready, limit_message, wait_until_ready
 
 API_URL = os.getenv("CHATBOT_API_URL", "http://127.0.0.1:8508")
 API_KEY = os.getenv("API_KEY", "")
@@ -21,7 +21,7 @@ TOO_LONG = f"Câu hỏi quá dài. Vui lòng rút gọn còn tối đa {MAX_QUES
 REJECTED = {
     401: "Dịch vụ chưa được cấu hình đúng. Vui lòng báo cho người quản trị.",
     422: TOO_LONG,
-    429: "Hôm nay đã hết lượt hỏi, vui lòng quay lại vào ngày mai.",
+    429: "Hôm nay đã hết lượt hỏi, vui lòng quay lại vào ngày mai. Nếu là tình huống cấp cứu, hãy gọi 115 ngay.",
 }
 
 client = httpx.AsyncClient(base_url=API_URL, headers={"X-API-Key": API_KEY}, timeout=httpx.Timeout(120, connect=10))
@@ -75,6 +75,8 @@ async def answer(msg: cl.Message):
             problem = UNREACHABLE
     except httpx.HTTPStatusError as error:
         problem = REJECTED.get(error.response.status_code, FAILED)
+        if error.response.status_code == 429:
+            problem = limit_message(error.response, problem)
     except asyncio.CancelledError:  # the Stop button
         problem = STOPPED
         raise

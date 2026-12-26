@@ -22,8 +22,12 @@ services:
         value: deepseek/deepseek-v4-flash
       - key: LANGSMITH_API_KEY  # optional, may stay empty
         sync: false
+      - key: DAILY_BUDGET_USD
+        value: "0.05"
+      - key: CHAT_PER_MINUTE
+        value: "5"
       - key: DAILY_CHAT_LIMIT
-        value: "50"
+        value: "20"
       - key: OPENROUTER_API_KEY
         sync: false
       - key: API_KEY

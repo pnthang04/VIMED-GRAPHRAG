@@ -35,6 +35,7 @@ def client(monkeypatch):
         monkeypatch.setattr(postgres, "_initialized", False)
         monkeypatch.setattr(postgres, "_idle", [])
         monkeypatch.setattr(settings, "API_KEY", "")
+        monkeypatch.setattr(settings, "CHAT_PER_MINUTE", 0)
         try:
             yield TestClient(app)
         finally:
@@ -52,7 +53,7 @@ def provider(monkeypatch):
         ok = True
 
         def __init__(self, payload):
-            self.payload = payload
+            self.payload = payload | {"usage": {"cost": 0.001}}
 
         def __enter__(self):
             return self
@@ -247,17 +248,55 @@ def test_graph_adds_facts_and_candidates_of_this_workspace_only(client, provider
     assert events == ["purpose", "route", "sources", "token", "done"]
 
 
-def test_daily_limit_does_not_count_failed_questions(client, provider, monkeypatch):
+def test_daily_limit_refunds_only_unpaid_failures_and_counts_retrieve(client, provider, monkeypatch):
     monkeypatch.setattr(settings, "DAILY_CHAT_LIMIT", 2)
+    chat = "/api/v1/chat"
     question = {"workspace_id": "left", "message": "Cúm là gì?"}
     working = upstream.requests.post
-    monkeypatch.setattr(upstream.requests, "post", lambda url, **kwargs: type("Response", (), {
-        "ok": False, "status_code": 402, "close": lambda self: None})())
-    assert client.post("/api/v1/chat", json=question).status_code == 503
+
+    def reject_answer_only(url, **kwargs):
+        if not kwargs["json"].get("stream"):
+            return working(url, **kwargs)
+        return type("Response", (), {"ok": False, "status_code": 402, "close": lambda self: None})()
+
+    monkeypatch.setattr(upstream.requests, "post", reject_answer_only)
+    assert client.post(chat, json=question | {"route": "chat"}).status_code == 503
+    assert postgres.fetch_one("SELECT questions FROM chat_daily")["questions"] == 0
+
+    assert client.post(chat, json=question).status_code == 503
+    assert postgres.fetch_one("SELECT questions FROM chat_daily")["questions"] == 1
+    assert [name for name, _ in provider] == ["rewrite", "embeddings"]
+
     monkeypatch.setattr(upstream.requests, "post", working)
-    assert [client.post("/api/v1/chat", json=question).status_code for _ in range(4)] == [200, 200, 429, 429]
-    assert client.post("/api/v1/chat/stream", json=question).status_code == 429
-    assert [name for name, _ in provider].count("completions") == 2  # refused questions never reach the model
+    assert client.post("/api/v1/workspaces/left/retrieve", json={"query": question["message"]}).status_code == 200
+    assert postgres.fetch_one("SELECT questions FROM chat_daily")["questions"] == 2
+    calls = provider.copy()
+    for path in (chat, f"{chat}/stream"):
+        refused = client.post(path, json=question)
+        assert refused.status_code == 429 and refused.json()["error"]["code"] == "daily_limit"
+    assert provider == calls
+
+
+def test_budget_counts_only_today_utc_and_blocks_at_the_cap(client, provider, monkeypatch):
+    monkeypatch.setattr(settings, "DAILY_BUDGET_USD", 0.05)
+    postgres.execute(
+        "INSERT INTO ai_usage (operation, model, cost_usd, created_at) VALUES "
+        "('test', '-', 1, date_trunc('day', now(), 'UTC') - INTERVAL '1 second'), "
+        "('test', '-', 1, date_trunc('day', now(), 'UTC') + INTERVAL '24 hours')",
+    )
+    question = {"workspace_id": "left", "message": "Cúm là gì?", "route": "chat"}
+    assert client.post("/api/v1/chat", json=question).status_code == 200
+    postgres.execute("INSERT INTO ai_usage (operation, model, cost_usd) VALUES ('test', '-', 0.049)")
+    calls = provider.copy()
+    for path, body in (
+        ("/api/v1/chat/stream", question),
+        ("/api/v1/workspaces/left/retrieve", {"query": question["message"]}),
+        ("/api/v1/workspaces/other/faqs", {"faqs": [{"question": "Q", "answer": "A"}]}),
+    ):
+        refused = client.post(path, json=body)
+        assert refused.status_code == 429 and refused.json()["error"]["code"] == "daily_budget"
+    assert provider == calls
+    assert postgres.fetch_one("SELECT questions FROM chat_daily")["questions"] == 1
 
 
 def test_connections_are_reused_and_dead_ones_replaced(client):

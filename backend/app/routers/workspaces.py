@@ -3,28 +3,75 @@ import json
 import logging
 import shutil
 import time
+from collections import deque
+from contextlib import closing
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
+from threading import Lock
 from uuid import uuid4
 
-from fastapi import APIRouter, BackgroundTasks, File, HTTPException, Request, UploadFile
-from starlette.datastructures import UploadFile as StarletteUploadFile
-from app.config import settings
-from app.services.query_router import choose_chat_route
-from app.services.workspace_service import validate_upload
+import anyio
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
+from starlette.datastructures import UploadFile as StarletteUploadFile
 
+from app.config import settings
 from app.database.postgres import connect, execute, fetch_all, fetch_one
-from app.models.schemas import ChatRequest, ChatResponse, ConversationCreate, ConversationMessageBatchInput, ConversationTitleUpdate, FAQBatchInput, FAQInput, KnowledgeTextInput, KnowledgeTextUpdate, RecommendKeywordInput, RecommendKeywordUpdate, RetrieveRequest, WorkspaceConfigUpdate, WorkspaceCreate
+from app.models.schemas import (
+    TITLE_MAX_LENGTH, ChatRequest, ChatResponse, ConversationCreate, ConversationMessageBatchInput,
+    ConversationTitleUpdate, FAQBatchInput, FAQInput, KnowledgeTextInput, KnowledgeTextUpdate,
+    RecommendKeywordInput, RecommendKeywordUpdate, RetrieveRequest, WorkspaceConfigUpdate, WorkspaceCreate,
+)
 from app.services.chat_agent import ChatAgentService
 from app.services.langsmith import span
 from app.services.query_rewrite import search_query
+from app.services.query_router import choose_chat_route
 from app.services.rag_service import embed_faq, embed_texts, retrieve, trace_request_duration, vector_literal
 from app.services.upstream import UpstreamError
-from app.services.workspace_service import DEFAULT_SYSTEM_PROMPT, UPLOAD_ROOT, create_text_knowledge, ensure_workspace, parse_faq_table, process_document, public, reindex_knowledge, save_upload
+from app.services.workspace_service import (
+    DEFAULT_SYSTEM_PROMPT, UPLOAD_ROOT, create_text_knowledge, ensure_workspace, parse_faq_table,
+    process_document, public, reindex_knowledge, save_upload, validate_upload,
+)
 
 logger = logging.getLogger("app")
 router = APIRouter(prefix="/api/v1", tags=["workspaces"])
 chat_service = ChatAgentService()
+
+# The backend runs one server process and the site has one shared account.
+_chat_starts: deque[float] = deque()
+_chat_starts_lock = Lock()
+
+
+def check_daily_budget():
+    limit = settings.DAILY_BUDGET_USD
+    if limit == 0:
+        return
+    start = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    try:
+        spent = fetch_one(
+            "SELECT COALESCE(SUM(cost_usd), 0) AS spent FROM ai_usage "
+            "WHERE created_at >= %s AND created_at < %s",
+            (start, start + timedelta(days=1)),
+        )["spent"]
+    except Exception as exc:
+        logger.error("Không thể đọc chi phí mô hình trong ngày (%s)", type(exc).__name__)
+        raise HTTPException(503, detail="Không thể kiểm tra ngân sách") from None
+    if spent >= Decimal(str(limit)):
+        raise HTTPException(429, detail={"code": "daily_budget", "message": "Hôm nay đã hết ngân sách"})
+
+
+def check_chat_limits():
+    limit = settings.CHAT_PER_MINUTE
+    if limit:
+        with _chat_starts_lock:
+            now = time.monotonic()
+            while _chat_starts and _chat_starts[0] <= now - 60:
+                _chat_starts.popleft()
+            if len(_chat_starts) >= limit:
+                raise HTTPException(429, detail={"code": "too_fast", "message": "Vui lòng chờ một phút"})
+            _chat_starts.append(now)
+    check_daily_budget()
 
 
 def sse(event: str, data: dict) -> str:
@@ -45,7 +92,7 @@ def get_conversation_row(workspace_id: str, conversation_id: str):
     return conversation
 
 
-def take_chat_quota():
+def take_chat_quota() -> date | None:
     """Count one question for today (UTC); refuse it when the daily limit is used up."""
     limit = settings.DAILY_CHAT_LIMIT
     if limit <= 0:
@@ -56,19 +103,24 @@ def take_chat_quota():
             INSERT INTO chat_daily (day, questions) VALUES ((NOW() AT TIME ZONE 'UTC')::date, 1)
             ON CONFLICT (day) DO UPDATE SET questions = chat_daily.questions + 1
             WHERE chat_daily.questions < %s
-            RETURNING questions
+            RETURNING day
             """,
             (limit,),
         )
-        if cursor.fetchone() is None:
+        row = cursor.fetchone()
+        if row is None:
             raise HTTPException(429, detail={"code": "daily_limit", "message": "Hôm nay đã hết lượt hỏi"})
+        return row["day"]
 
 
-def return_chat_quota():
-    """Give a question back when the model never answered, so an outage does not use up the day."""
-    if settings.DAILY_CHAT_LIMIT > 0:
-        execute("UPDATE chat_daily SET questions = questions - 1 "
-                "WHERE day = (NOW() AT TIME ZONE 'UTC')::date AND questions > 0")
+def return_chat_quota(day: date | None, trace_id: str):
+    """Refund the original day only if the failed question has no recorded cost."""
+    if day is not None:
+        execute(
+            "UPDATE chat_daily SET questions = questions - 1 WHERE day = %s AND questions > 0 "
+            "AND NOT EXISTS (SELECT 1 FROM ai_usage WHERE trace_id = %s AND cost_usd > 0)",
+            (day, trace_id),
+        )
 
 
 def chat_span(request: ChatRequest, trace_id: str, conversation_id: str | None):
@@ -77,23 +129,28 @@ def chat_span(request: ChatRequest, trace_id: str, conversation_id: str | None):
                 metadata={"workspace_id": request.workspace_id, "trace_id": trace_id, "session_id": conversation_id or trace_id})
 
 
-def answer_events(request: ChatRequest, system_prompt: str, route: str, trace_id: str, conversation_id: str | None):
+def answer_events(request: ChatRequest, system_prompt: str, route: str, trace_id: str,
+                  conversation_id: str | None, quota_day: date | None):
     """Run one counted question: one sources event, then the answer's tokens."""
     answered = False
     try:
-        for event in chat_service.stream_workspace_message(
+        with closing(chat_service.stream_workspace_message(
             request.workspace_id,
             system_prompt,
             message=request.message,
             trace_id=trace_id,
             conversation_id=conversation_id,
             route=route,
-        ):
-            answered = answered or event["event"] == "token"
-            yield event
+        )) as events:
+            for event in events:
+                answered = answered or event["event"] == "token"
+                yield event
     except Exception:
         if not answered:
-            return_chat_quota()
+            try:
+                return_chat_quota(quota_day, trace_id)
+            except Exception as exc:
+                logger.error("Không thể hoàn lượt hỏi (%s)", type(exc).__name__)
         raise
 
 
@@ -122,16 +179,16 @@ def save_chat_turn(workspace_id: str, conversation_id: str, user_message: str, a
         )
 
 
-@router.post("/chat", response_model=ChatResponse)
+@router.post("/chat", response_model=ChatResponse, dependencies=[Depends(check_chat_limits)])
 def chat(request: ChatRequest):
     started = time.perf_counter()
     trace_id = str(uuid4())
     workspace = ensure_workspace(request.workspace_id)
-    take_chat_quota()
+    quota_day = take_chat_quota()
     route = choose_chat_route(request.message, request.route)
     conversation_id = str(request.conversation_id) if request.conversation_id else None
     with chat_span(request, trace_id, conversation_id) as rt:
-        events = list(answer_events(request, workspace["system_prompt"], route, trace_id, conversation_id))
+        events = list(answer_events(request, workspace["system_prompt"], route, trace_id, conversation_id, quota_day))
         sources = events[0]["sources"]
         answer = "".join(event["token"] for event in events[1:])
         if rt:
@@ -142,9 +199,20 @@ def chat(request: ChatRequest):
     return {"answer": answer, "sources": sources, "route": route, "conversation_id": conversation_id}
 
 
-@router.post("/chat/stream")
+class ChatStreamingResponse(StreamingResponse):
+    async def stream_response(self, send):
+        try:
+            await super().stream_response(send)
+        finally:
+            # A disconnect can happen in send(), while the body iterator is paused at yield.
+            with anyio.CancelScope(shield=True):
+                await self.body_iterator.aclose()
+
+
+@router.post("/chat/stream", dependencies=[Depends(check_chat_limits)])
 async def chat_stream(request: ChatRequest):
-    await asyncio.to_thread(take_chat_quota)
+    workspace = await asyncio.to_thread(ensure_workspace, request.workspace_id)
+    quota_day = await asyncio.to_thread(take_chat_quota)
     started = time.perf_counter()
     trace_id = str(uuid4())
     conversation_id = str(request.conversation_id) if request.conversation_id else None
@@ -153,21 +221,20 @@ async def chat_stream(request: ChatRequest):
         try:
             with chat_span(request, trace_id, conversation_id) as rt:
                 yield sse("purpose", {"purpose": "Đang tìm thông tin tham khảo"})
-                workspace = await asyncio.to_thread(ensure_workspace, request.workspace_id)
                 route = choose_chat_route(request.message, request.route)
                 yield sse("route", {"route": route})
                 answer_parts = []
-                iterator = answer_events(request, workspace["system_prompt"], route, trace_id, conversation_id)
-                while True:
-                    agent_event = await asyncio.to_thread(next, iterator, None)
-                    if agent_event is None:
-                        break
-                    event = agent_event.pop("event")
-                    if event == "token":
-                        token = agent_event.get("token", "")
-                        if token:
-                            answer_parts.append(token)
-                    yield sse(event, agent_event)
+                iterator = answer_events(request, workspace["system_prompt"], route, trace_id, conversation_id, quota_day)
+                try:
+                    while (agent_event := await anyio.to_thread.run_sync(next, iterator, None)) is not None:
+                        event = agent_event.pop("event")
+                        if event == "token":
+                            answer_parts.append(agent_event["token"])
+                        yield sse(event, agent_event)
+                finally:
+                    # run_sync waits for any pending next() before we close the generator.
+                    with anyio.CancelScope(shield=True):
+                        await anyio.to_thread.run_sync(iterator.close)
                 full_answer = "".join(answer_parts).strip()
                 if rt:
                     rt.end(outputs={"answer": full_answer})
@@ -184,13 +251,14 @@ async def chat_stream(request: ChatRequest):
             logger.error("Chat stream lỗi (%s)", type(exc).__name__)
             yield sse("error", {"message": "Không thể hoàn tất câu trả lời"})
 
-    return StreamingResponse(events(), media_type="text/event-stream")
+    return ChatStreamingResponse(events(), media_type="text/event-stream")
 
 
-@router.post("/workspaces/{workspace_id}/retrieve")
+@router.post("/workspaces/{workspace_id}/retrieve", dependencies=[Depends(check_chat_limits)])
 def post_retrieve(workspace_id: str, body: RetrieveRequest):
-    """What a knowledge question would find, without asking the chat model. Not counted in the daily limit."""
+    """Run the paid rewrite, embedding and rerank without generating an answer."""
     ensure_workspace(workspace_id)
+    take_chat_quota()
     search, terms = search_query(workspace_id, body.query)
     passages, facts = retrieve(workspace_id, body.query, "knowledge", graph=body.graph, limit=body.limit,
                                search=search, terms=terms)
@@ -431,7 +499,7 @@ def delete_recommend_keyword(workspace_id: str, position: int):
     )
 
 
-@router.post("/workspaces/{workspace_id}/faqs", status_code=201)
+@router.post("/workspaces/{workspace_id}/faqs", status_code=201, dependencies=[Depends(check_daily_budget)])
 def post_faqs(workspace_id: str, body: FAQBatchInput):
     ensure_workspace(workspace_id)
     if not body.faqs:
@@ -493,7 +561,7 @@ async def preview_import_faqs(workspace_id: str, file: UploadFile = File(...)):
         "items": faq_pairs,
     }
 
-@router.post("/workspaces/{workspace_id}/faqs/import", status_code=201)
+@router.post("/workspaces/{workspace_id}/faqs/import", status_code=201, dependencies=[Depends(check_daily_budget)])
 async def import_faqs(workspace_id: str, file: UploadFile = File(...)):
     filename = Path((file.filename or "").replace("\\", "/")).name
     suffix = Path(filename).suffix.lower()
@@ -552,7 +620,7 @@ def get_faqs(workspace_id: str):
     return {"items": fetch_all("SELECT id, workspace_id, question, answer FROM faqs WHERE workspace_id = %s ORDER BY id", (workspace_id,))}
 
 
-@router.put("/workspaces/{workspace_id}/faqs/{faq_id}")
+@router.put("/workspaces/{workspace_id}/faqs/{faq_id}", dependencies=[Depends(check_daily_budget)])
 def put_faq(workspace_id: str, faq_id: str, body: FAQInput):
     embedding = embed_faq(workspace_id, body.question, body.answer)
     if not execute("UPDATE faqs SET question = %s, answer = %s, embedding = %s::halfvec WHERE workspace_id = %s AND id = %s", (body.question, body.answer, embedding, workspace_id, faq_id)):
@@ -566,7 +634,14 @@ def delete_faq(workspace_id: str, faq_id: str):
         not_found("FAQ")
 
 
-@router.post("/workspaces/{workspace_id}/knowledge", status_code=201)
+def document_title(form) -> str | None:
+    title = form.get("title")
+    if title is not None and (not isinstance(title, str) or not 1 <= len(title) <= TITLE_MAX_LENGTH):
+        raise HTTPException(422, detail={"code": "validation_error", "message": f"Tiêu đề dài từ 1 đến {TITLE_MAX_LENGTH} ký tự"})
+    return title
+
+
+@router.post("/workspaces/{workspace_id}/knowledge", status_code=201, dependencies=[Depends(check_daily_budget)])
 async def post_knowledge(request: Request, workspace_id: str, background_tasks: BackgroundTasks):
     content_type = request.headers.get("content-type", "")
     if content_type.startswith("application/json"):
@@ -577,7 +652,8 @@ async def post_knowledge(request: Request, workspace_id: str, background_tasks: 
         return await asyncio.to_thread(create_text_knowledge, workspace_id, body.title, body.content, body.source_url)
     form = await request.form()
     upload = form.get("file")
-    if form.get("type") != "document" or not form.get("title") or not isinstance(upload, StarletteUploadFile):
+    title = document_title(form)
+    if form.get("type") != "document" or not title or not isinstance(upload, StarletteUploadFile):
         raise HTTPException(422, detail={"code": "validation_error", "message": "Cần type=document, title và file"})
     data = await upload.read(settings.MAX_UPLOAD_BYTES + 1)
     validate_upload(upload.filename or "", data)
@@ -586,7 +662,7 @@ async def post_knowledge(request: Request, workspace_id: str, background_tasks: 
     path = save_upload(workspace_id, knowledge_id, upload.filename or "", data)
     execute(
         "INSERT INTO knowledge (id, workspace_id, type, title, status, file_path) VALUES (%s, %s, 'document', %s, 'processing', %s)",
-        (knowledge_id, workspace_id, str(form["title"]), str(path)),
+        (knowledge_id, workspace_id, title, str(path)),
     )
     background_tasks.add_task(process_document, workspace_id, knowledge_id, path)
     return public(fetch_one("SELECT * FROM knowledge WHERE workspace_id = %s AND id = %s", (workspace_id, knowledge_id)), "file_path", "content", "error")
@@ -599,7 +675,7 @@ def get_knowledge(workspace_id: str):
     return {"items": [public(x, "content", "file_path", "error") for x in rows]}
 
 
-@router.put("/workspaces/{workspace_id}/knowledge/{knowledge_id}")
+@router.put("/workspaces/{workspace_id}/knowledge/{knowledge_id}", dependencies=[Depends(check_daily_budget)])
 async def put_knowledge(request: Request, workspace_id: str, knowledge_id: str, background_tasks: BackgroundTasks):
     item = fetch_one("SELECT * FROM knowledge WHERE workspace_id = %s AND id = %s", (workspace_id, knowledge_id))
     if not item:
@@ -620,10 +696,11 @@ async def put_knowledge(request: Request, workspace_id: str, knowledge_id: str, 
     upload = form.get("file")
     if item["type"] != "document":
         raise HTTPException(415, detail={"code": "unsupported_media_type", "message": "Knowledge này không phải document"})
+    title = document_title(form)
     if not isinstance(upload, StarletteUploadFile):
-        if not form.get("title"):
+        if not title:
             raise HTTPException(422, detail={"code": "validation_error", "message": "Cần title hoặc file hợp lệ (.docx, .pdf, .xlsx, .csv, .txt)"})
-        execute("UPDATE knowledge SET title = %s, updated_at = NOW() WHERE workspace_id = %s AND id = %s", (str(form["title"]), workspace_id, knowledge_id))
+        execute("UPDATE knowledge SET title = %s, updated_at = NOW() WHERE workspace_id = %s AND id = %s", (title, workspace_id, knowledge_id))
         return public(fetch_one("SELECT * FROM knowledge WHERE workspace_id = %s AND id = %s", (workspace_id, knowledge_id)), "content", "file_path")
     path = save_upload(workspace_id, knowledge_id, upload.filename or "", await upload.read(settings.MAX_UPLOAD_BYTES + 1))
     try:
@@ -639,7 +716,7 @@ async def put_knowledge(request: Request, workspace_id: str, knowledge_id: str, 
             cursor.execute(
                 "UPDATE knowledge SET file_path = %s, title = COALESCE(%s, title), status = 'processing', "
                 "content = NULL, error = NULL, updated_at = NOW() WHERE workspace_id = %s AND id = %s",
-                (str(path), form.get("title"), workspace_id, knowledge_id),
+                (str(path), title, workspace_id, knowledge_id),
             )
     except Exception:
         path.unlink(missing_ok=True)
