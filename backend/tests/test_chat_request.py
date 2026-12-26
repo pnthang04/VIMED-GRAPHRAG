@@ -9,6 +9,7 @@ from app.main import app
 from app.models.schemas import ChatRequest
 from app.routers import workspaces
 from app.services import chat_agent, upstream
+from app.services.dose_check import NOTICE
 from app.services.emergency import ADVICE, NO_GUIDANCE
 
 KEY = "sk-secret"
@@ -267,6 +268,19 @@ def test_ordinary_question_streams_only_model_tokens(monkeypatch):
         {"event": "sources", "sources": []},
         {"event": "token", "token": answer},
     ]
+
+
+def test_dose_filter_uses_bare_numbers_only_from_the_latest_user_message(monkeypatch):
+    service = chat_agent.ChatAgentService()
+    monkeypatch.setattr(chat_agent, "fetch_all", lambda *args: [{"role": "user", "content": "wellbutrin xl 300"}])
+    current = "Bạn hỏi về Wellbutrin XL 150 mg."
+    earlier = "Tin nhắn trước nói về Wellbutrin XL 300 mg."
+    monkeypatch.setattr(service, "tokens", lambda *args: iter([f"{current} {earlier}"]))
+
+    events = list(service.stream_workspace_message("w1", "", message="wellbutrin xl 150",
+                                                   conversation_id="c1", route="chat"))
+
+    assert "".join(event["token"] for event in events if event["event"] == "token") == f"{current} {NOTICE}"
 
 
 def test_excess_alcohol_without_sources_still_streams_the_model_answer(monkeypatch):

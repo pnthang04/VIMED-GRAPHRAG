@@ -21,6 +21,10 @@ TERM_PATTERN = re.compile(r"(?=.*[^\W\d_])[^\W_][\w /+’'().-]{0,59}")
 PROMPT = """Rewrite the user's last message as one standalone English search query for a library of patient health articles.
 Use earlier messages only to work out what the last one refers to. The message is usually Vietnamese, sometimes typed without diacritics.
 Use the common English medical name of each condition. Put the query on the first line, at most 15 words, no quotes.
+When the user names a medicine by brand, keep the brand and add its active ingredient, since the library is filed by
+active ingredient. Apply this to brands sold in Vietnam as well. If unsure of the ingredient, leave it out and keep the brand.
+Example: "Lipitor có tác dụng phụ gì?"
+Lipitor atorvastatin side effects
 When asked which diseases or conditions have, cause, or result from a symptom, risk factor, or complication (including
 several symptoms), add a second line LIST: term; term with the items asked about as short English medical terms, at most 5.
 LIST holds only what the user named, never your own guesses at the answer.

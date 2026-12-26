@@ -145,7 +145,7 @@ class ChatAgentService:
             return
         known = "\n".join(item["content"] for item in messages)
         answer = []
-        for text in only_sourced_amounts(self.tokens(workspace_id, messages, trace_id), known):
+        for text in only_sourced_amounts(self.tokens(workspace_id, messages, trace_id), known, user_message=message):
             if avoid:
                 answer.append(text)
             yield {"event": "token", "token": text}
